@@ -107,7 +107,9 @@ resolve_payload_paths() {
 
 APP_CANDIDATES=(
     "/Applications/wpsoffice.app/Contents/Resources/office6"
+    "/Applications/WPS Office.app/Contents/Resources/office6"
     "${HOME}/Applications/wpsoffice.app/Contents/Resources/office6"
+    "${HOME}/Applications/WPS Office.app/Contents/Resources/office6"
 )
 
 USER_CANDIDATES=(

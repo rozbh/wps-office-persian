@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Windows installer for WPS Office Persian (fa_IR) Spellcheck & MUI pack.
 .DESCRIPTION
@@ -20,6 +20,11 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+
+# Ensure TLS 1.2 on Windows 10 PowerShell 5.1 (GitHub rejects TLS 1.0)
+try {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+} catch {}
 
 if ($env:WPS_DICT_ONLY -eq "1")  { $DictOnly  = $true }
 if ($env:WPS_UNINSTALL -eq "1")  { $Uninstall = $true }
@@ -148,7 +153,9 @@ function Add-FaToLangListJson([string]$JsonPath) {
                 plugin_name  = "klangfair"
             }
             $updated = @($items) + $newEntry
-            $updated | ConvertTo-Json -Depth 10 | Set-Content -Path $JsonPath -Encoding UTF8
+            $jsonOut = $updated | ConvertTo-Json -Depth 10
+            $utf8NoBom = New-Object System.Text.UTF8Encoding $false
+            [System.IO.File]::WriteAllText($JsonPath, $jsonOut, $utf8NoBom)
             Write-Host "  [+] Added fa_IR entry -> $JsonPath" -ForegroundColor Green
         }
     } catch {
@@ -204,6 +211,17 @@ try {
         throw "Persian MUI pack not found at $MuiSrcV11"
     }
 
+    # Detect whether any installed WPS Office on this PC is WPS 12
+    $hasAnyV12 = $false
+    foreach ($probe in $office6List) {
+        if ((Test-Path (Join-Path $probe "mui\en_US\kdesign.qm")) -or
+            (Test-Path (Join-Path $probe "mui\lang_list\lang_list.json")) -or
+            ($probe -match "\\12\.")) {
+            $hasAnyV12 = $true
+            break
+        }
+    }
+
     Write-Host "=== Installing WPS Office Persian (fa_IR) Pack ===" -ForegroundColor Cyan
     foreach ($o6 in $office6List) {
         Write-Host "-> Target: $o6" -ForegroundColor White
@@ -213,10 +231,12 @@ try {
             Copy-FolderClean $DictSrc (Join-Path $o6 "dicts\fa_IR")
 
             if (-not $DictOnly) {
+                $isRoaming = ($o6 -eq (Join-Path $env:APPDATA "Kingsoft\office6"))
                 $useV12 = (Test-Path $MuiSrcV12) -and (
                     (Test-Path (Join-Path $o6 "mui\en_US\kdesign.qm")) -or
                     (Test-Path (Join-Path $o6 "mui\lang_list\lang_list.json")) -or
-                    ($o6 -match "\\12\.")
+                    ($o6 -match "\\12\.") -or
+                    ($isRoaming -and $hasAnyV12)
                 )
                 $muiPick = if ($useV12) { $MuiSrcV12 } else { $MuiSrcV11 }
                 Copy-FolderClean $muiPick (Join-Path $o6 "mui\fa_IR")
@@ -232,6 +252,7 @@ try {
                     Write-Host "  [+] Installed Main Page Persian addons -> $o6\addons\*\mui\fa_IR" -ForegroundColor Green
                 }
                 Add-FaToLangListJson (Join-Path $o6 "mui\lang_list\lang_list.json")
+                Add-FaToLangListJson (Join-Path $o6 "mui\lang_list\lang_list_community.json")
             }
         } catch {
             Write-Warning "Skipped $o6 (may require Administrator privileges): $_"

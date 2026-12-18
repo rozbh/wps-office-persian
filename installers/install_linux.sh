@@ -128,7 +128,21 @@ resolve_payload_paths() {
     fi
 
     mkdir -p "${TMP_WORK}/pack"
-    tar -xJf "${TMP_WORK}/${PACK_NAME}" -C "${TMP_WORK}/pack"
+    if command -v xz >/dev/null 2>&1; then
+        tar -xJf "${TMP_WORK}/${PACK_NAME}" -C "${TMP_WORK}/pack"
+    else
+        # Fallback for minimal systems without xz-utils: download .zip instead
+        PACK_NAME="wps-persian-full-pack.zip"
+        download_file "${RAW_BASE}/${PACK_NAME}" "${TMP_WORK}/${PACK_NAME}"
+        if command -v unzip >/dev/null 2>&1; then
+            unzip -q "${TMP_WORK}/${PACK_NAME}" -d "${TMP_WORK}/pack"
+        elif command -v python3 >/dev/null 2>&1; then
+            python3 -m zipfile -e "${TMP_WORK}/${PACK_NAME}" "${TMP_WORK}/pack"
+        else
+            echo "Error: xz, unzip, or python3 is required to extract ${PACK_NAME}." >&2
+            exit 1
+        fi
+    fi
     DICT_SRC="${TMP_WORK}/pack/dicts/fa_IR"
     MUI_SRC_V11="${TMP_WORK}/pack/mui/fa_IR"
     MUI_SRC_V12="${TMP_WORK}/pack/mui-wps12/fa_IR"
@@ -141,7 +155,11 @@ run_root() {
     if [[ "${EUID}" -eq 0 ]]; then
         "$@"
     elif command -v sudo >/dev/null 2>&1; then
-        sudo "$@"
+        if [[ -r /dev/tty ]]; then
+            sudo "$@" </dev/tty
+        else
+            sudo "$@"
+        fi
     else
         echo "Error: root privileges (sudo) are required for system installation: $*" >&2
         exit 1
@@ -411,6 +429,8 @@ do_uninstall() {
         "${HOME}/.local/share/Kingsoft/office6"
         "${HOME}/.var/app/com.wps.Office/data/Kingsoft/office6"
         "${HOME}/snap/wps-office/current/.local/share/Kingsoft/office6"
+        "${HOME}/snap/wps-office-multilang/current/.local/share/Kingsoft/office6"
+        "${HOME}/snap/wps-2019-snap/current/.local/share/Kingsoft/office6"
     )
     for base in "${user_paths[@]}"; do
         for sub in "dicts/fa_IR" "dicts/spellcheck/fa_IR" "mui/fa_IR" "mui/lang_list" "templates/wps/fa_IR"; do
@@ -447,7 +467,11 @@ do_uninstall() {
         done
     fi
 
-    for kbase in "${HOME}/.local/share/Kingsoft" "${HOME}/.var/app/com.wps.Office/data/Kingsoft"; do
+    for kbase in \
+        "${HOME}/.local/share/Kingsoft" \
+        "${HOME}/.var/app/com.wps.Office/data/Kingsoft" \
+        "${HOME}/snap/wps-office/current/.local/share/Kingsoft" \
+        "${HOME}/snap/wps-office-multilang/current/.local/share/Kingsoft"; do
         for product in wps_intl wps; do
             local pool_dir="${kbase}/${product}/addons/pool/linux-x64/klangfair_1.0.0"
             if [[ -d "${pool_dir}" ]]; then
@@ -463,7 +487,9 @@ do_uninstall() {
 
     for fc_file in \
         "${HOME}/.config/fontconfig/conf.d/99-wps-persian-fonts.conf" \
-        "${HOME}/.var/app/com.wps.Office/config/fontconfig/conf.d/99-wps-persian-fonts.conf"; do
+        "${HOME}/.var/app/com.wps.Office/config/fontconfig/conf.d/99-wps-persian-fonts.conf" \
+        "${HOME}/snap/wps-office/current/.config/fontconfig/conf.d/99-wps-persian-fonts.conf" \
+        "${HOME}/snap/wps-office-multilang/current/.config/fontconfig/conf.d/99-wps-persian-fonts.conf"; do
         if [[ -f "${fc_file}" ]]; then
             rm -f "${fc_file}"
             echo "  [-] Removed ${fc_file}"
@@ -472,7 +498,10 @@ do_uninstall() {
 
     for conf_file in \
         "${HOME}/.config/Kingsoft/Office.conf" \
-        "${HOME}/.var/app/com.wps.Office/config/Kingsoft/Office.conf"; do
+        "${HOME}/.var/app/com.wps.Office/config/Kingsoft/Office.conf" \
+        "${HOME}/snap/wps-office/current/.config/Kingsoft/Office.conf" \
+        "${HOME}/snap/wps-office-multilang/current/.config/Kingsoft/Office.conf" \
+        "${HOME}/snap/wps-2019-snap/current/.config/Kingsoft/Office.conf"; do
         reset_office_conf_english "${conf_file}"
     done
     echo "Done! WPS Office is restored to English (en_US). Restart WPS Office for changes to take effect."
@@ -496,9 +525,9 @@ fi
 
 echo "=== Installing WPS Office Persian (fa_IR) Pack [mode: ${MODE}] ==="
 
-# 1. User-level profile install (WPS 11 default, or WPS 12 if system WPS 12 is present)
+# 1. User-level profile install (WPS 11 default, or WPS 12 if system WPS 12 is present on DEB/RPM/Arch)
 USER_MUI_SRC="${MUI_SRC_V11}"
-if [[ -f "/opt/kingsoft/wps-office/office6/mui/en_US/kdesign.qm" && -d "${MUI_SRC_V12}" ]]; then
+if [[ -d "${MUI_SRC_V12}" ]] && [[ -f "/opt/kingsoft/wps-office/office6/mui/en_US/kdesign.qm" || -f "/usr/lib/office6/mui/en_US/kdesign.qm" ]]; then
     USER_MUI_SRC="${MUI_SRC_V12}"
 fi
 USER_OFFICE6="${HOME}/.local/share/Kingsoft/office6"
@@ -529,16 +558,21 @@ if has_flatpak_wps; then
     fi
 fi
 
-# Snap WPS Office if installed
-if [[ -d "${HOME}/snap/wps-office/current" ]]; then
-    SNAP_OFFICE6="${HOME}/snap/wps-office/current/.local/share/Kingsoft/office6"
-    echo "-> Snap WPS Office (${SNAP_OFFICE6}):"
-    install_dict_to_dir "${SNAP_OFFICE6}/dicts" 0
-    install_dict_to_dir "${SNAP_OFFICE6}/dicts/spellcheck" 0
-    if [[ "${MODE}" == "full" ]]; then
-        install_mui_to_dir "${USER_MUI_SRC}" "${SNAP_OFFICE6}/mui" 0
+# Snap WPS Office if installed (wps-office, wps-office-multilang, wps-2019-snap)
+for snap_name in wps-office wps-office-multilang wps-2019-snap; do
+    if [[ -d "${HOME}/snap/${snap_name}/current" ]]; then
+        SNAP_ROOT="${HOME}/snap/${snap_name}/current"
+        SNAP_OFFICE6="${SNAP_ROOT}/.local/share/Kingsoft/office6"
+        echo "-> Snap WPS Office (${SNAP_OFFICE6}):"
+        install_dict_to_dir "${SNAP_OFFICE6}/dicts" 0
+        install_dict_to_dir "${SNAP_OFFICE6}/dicts/spellcheck" 0
+        if [[ "${MODE}" == "full" ]]; then
+            install_mui_to_dir "${USER_MUI_SRC}" "${SNAP_OFFICE6}/mui" 0
+            install_online_lang_pool "${SNAP_ROOT}/.local/share/Kingsoft"
+            install_persian_fontconfig "${SNAP_ROOT}/.config/fontconfig/conf.d" 1
+        fi
     fi
-fi
+done
 
 # 2. System-wide WPS install (required for WPS Office 12 Linux & WPS 11 language selector)
 if [[ "${USER_ONLY}" -eq 0 ]]; then
@@ -567,6 +601,11 @@ if [[ "${SET_UI_PERSIAN}" -eq 1 && "${MODE}" == "full" ]]; then
     if has_flatpak_wps; then
         configure_office_conf_persian "${HOME}/.var/app/com.wps.Office/config/Kingsoft/Office.conf"
     fi
+    for snap_name in wps-office wps-office-multilang wps-2019-snap; do
+        if [[ -d "${HOME}/snap/${snap_name}/current" ]]; then
+            configure_office_conf_persian "${HOME}/snap/${snap_name}/current/.config/Kingsoft/Office.conf"
+        fi
+    done
 fi
 
 echo ""
