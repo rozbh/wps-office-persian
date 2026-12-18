@@ -71,7 +71,7 @@ def generate_iran_flag_png(path: Path, width: int = 40, height: int = 30) -> Non
 
 
 def build_persian_normal_dotm(src_dotm: Path, dst_dotm: Path) -> None:
-    """Adapt an A4 RTL OOXML Normal.dotm template to default to Persian (fa-IR) and RTL."""
+    """Adapt an A4 RTL OOXML Normal.dotm template to default to Persian (fa-IR), RTL, and clean CS font."""
     dst_dotm.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(src_dotm, "r") as zin, zipfile.ZipFile(
         dst_dotm, "w", compression=zipfile.ZIP_DEFLATED
@@ -87,8 +87,32 @@ def build_persian_normal_dotm(src_dotm: Path, dst_dotm: Path) -> None:
                         "<w:pPrDefault><w:pPr><w:bidi/></w:pPr></w:pPrDefault>",
                     )
                 content = text.encode("utf-8")
+            elif item.filename == "word/theme/theme1.xml":
+                text = content.decode("utf-8")
+                text = text.replace('<a:cs typeface="Arial"/>', '<a:cs typeface="Tahoma"/>')
+                text = text.replace('<a:cs typeface="Times New Roman"/>', '<a:cs typeface="Tahoma"/>')
+                content = text.encode("utf-8")
             elif item.filename == "word/document.xml":
                 text = content.decode("utf-8")
+                # Remove East Asian hint/lang on initial paragraph and set Persian RTL
+                text = text.replace(
+                    '<w:rFonts w:hint="eastAsia" w:eastAsiaTheme="minorEastAsia"/>',
+                    '<w:rFonts w:hint="cs" w:cstheme="minorBidi"/>',
+                )
+                text = text.replace(
+                    '<w:lang w:val="en-US" w:eastAsia="zh-CN"/>',
+                    '<w:lang w:val="en-US" w:bidi="fa-IR"/>',
+                )
+                if "<w:pPr>\r\n\t\t\t\t<w:rPr>" in text:
+                    text = text.replace(
+                        "<w:pPr>\r\n\t\t\t\t<w:rPr>",
+                        "<w:pPr>\r\n\t\t\t\t<w:bidi/>\r\n\t\t\t\t<w:rPr>",
+                    )
+                elif "<w:pPr>\n\t\t\t\t<w:rPr>" in text:
+                    text = text.replace(
+                        "<w:pPr>\n\t\t\t\t<w:rPr>",
+                        "<w:pPr>\n\t\t\t\t<w:bidi/>\n\t\t\t\t<w:rPr>",
+                    )
                 if '<w:p w:rsidR="00000000" w:rsidRDefault="00000000"/>' in text:
                     text = text.replace(
                         '<w:p w:rsidR="00000000" w:rsidRDefault="00000000"/>',
@@ -201,13 +225,13 @@ def main() -> int:
         if src_l.is_file() and not dst_l.exists():
             shutil.copy2(src_l, dst_l)
 
-    # 4. RTL Persian Normal.dotm + builtin.wpt
+    # 4. RTL Persian Normal.dotm (skip ar_SA builtin.wpt which embeds Arabic style names)
     src_dotm = args.rtl_template_mui / "templates/Normal.dotm"
     if src_dotm.is_file():
         build_persian_normal_dotm(src_dotm, out_mui / "templates/Normal.dotm")
-    src_wpt = args.rtl_template_mui / "templates/builtin.wpt"
-    if src_wpt.is_file():
-        shutil.copy2(src_wpt, out_mui / "templates/builtin.wpt")
+    old_wpt = out_mui / "templates/builtin.wpt"
+    if old_wpt.exists():
+        old_wpt.unlink()
 
     # 5. Compile all 16 .qm files from en_US + Persian glossary
     payload = json.loads(args.glossary.read_text(encoding="utf-8"))

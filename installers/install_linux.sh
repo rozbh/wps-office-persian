@@ -175,8 +175,62 @@ install_mui_to_dir() {
         mkdir -p "${target_dir}"
         rm -rf "${target_dir}/fa_IR"
         cp -r "${src_dir}" "${target_dir}/fa_IR"
+        # Refresh cached Normal.dotm copy if WPS previously created one
+        local cached_tpl
+        cached_tpl="$(dirname "${target_dir}")/templates/wps/fa_IR/Normal.dotm"
+        if [[ -f "${cached_tpl}" && -f "${src_dir}/templates/Normal.dotm" ]]; then
+            cp "${src_dir}/templates/Normal.dotm" "${cached_tpl}"
+        fi
     fi
     echo "  [+] Installed Persian MUI language pack    -> ${target_dir}/fa_IR"
+}
+
+install_persian_fontconfig() {
+    local conf_dir="$1"
+    local reject_noto_vf="$2"
+    mkdir -p "${conf_dir}"
+    local conf_file="${conf_dir}/99-wps-persian-fonts.conf"
+    {
+        echo '<?xml version="1.0"?>'
+        echo '<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">'
+        echo '<fontconfig>'
+        if [[ "${reject_noto_vf}" -eq 1 ]]; then
+            cat <<'EOF'
+  <!-- WPS Office Linux misaligns GPOS-decomposed dots in Noto Sans/Naskh Arabic VF -->
+  <selectfont>
+    <rejectfont>
+      <pattern><patelt name="family"><string>Noto Sans Arabic</string></patelt></pattern>
+      <pattern><patelt name="family"><string>Noto Naskh Arabic</string></patelt></pattern>
+    </rejectfont>
+  </selectfont>
+EOF
+        fi
+        cat <<'EOF'
+  <!-- Prefer precomposed Persian fonts (Vazirmatn / Droid Arabic Kufi / DejaVu Sans) -->
+  <alias>
+    <family>Tahoma</family>
+    <prefer><family>Vazirmatn</family><family>Droid Arabic Kufi</family><family>DejaVu Sans</family></prefer>
+  </alias>
+  <alias>
+    <family>Traditional Arabic</family>
+    <prefer><family>Vazirmatn</family><family>Droid Arabic Kufi</family><family>DejaVu Sans</family></prefer>
+  </alias>
+  <alias>
+    <family>Simplified Arabic</family>
+    <prefer><family>Vazirmatn</family><family>Droid Arabic Kufi</family><family>DejaVu Sans</family></prefer>
+  </alias>
+  <alias>
+    <family>Arial</family>
+    <prefer><family>Liberation Sans</family><family>Vazirmatn</family><family>Droid Arabic Kufi</family><family>DejaVu Sans</family></prefer>
+  </alias>
+  <alias>
+    <family>Times New Roman</family>
+    <prefer><family>Liberation Serif</family><family>Vazirmatn</family><family>Droid Arabic Kufi</family><family>DejaVu Sans</family></prefer>
+  </alias>
+</fontconfig>
+EOF
+    } > "${conf_file}"
+    echo "  [+] Configured Persian font fallback       -> ${conf_file}"
 }
 
 install_online_lang_pool() {
@@ -399,6 +453,15 @@ do_uninstall() {
         fi
     done
 
+    for fc_file in \
+        "${HOME}/.config/fontconfig/conf.d/99-wps-persian-fonts.conf" \
+        "${HOME}/.var/app/com.wps.Office/config/fontconfig/conf.d/99-wps-persian-fonts.conf"; do
+        if [[ -f "${fc_file}" ]]; then
+            rm -f "${fc_file}"
+            echo "  [-] Removed ${fc_file}"
+        fi
+    done
+
     for conf_file in \
         "${HOME}/.config/Kingsoft/Office.conf" \
         "${HOME}/.var/app/com.wps.Office/config/Kingsoft/Office.conf"; do
@@ -437,6 +500,7 @@ install_dict_to_dir "${USER_OFFICE6}/dicts/spellcheck" 0
 if [[ "${MODE}" == "full" ]]; then
     install_mui_to_dir "${USER_MUI_SRC}" "${USER_OFFICE6}/mui" 0
     install_online_lang_pool "${HOME}/.local/share/Kingsoft"
+    install_persian_fontconfig "${HOME}/.config/fontconfig/conf.d" 0
 fi
 
 # Flatpak WPS Office if installed (Flathub com.wps.Office uses WPS 12 compressed .qm format)
@@ -453,6 +517,7 @@ if has_flatpak_wps; then
         mkdir -p "${FP_OFFICE6}/mui/lang_list"
         cp "${LANG_LIST_V12}" "${FP_OFFICE6}/mui/lang_list/lang_list.json"
         echo "  [+] Installed Flatpak language list        -> ${FP_OFFICE6}/mui/lang_list/lang_list.json"
+        install_persian_fontconfig "${HOME}/.var/app/com.wps.Office/config/fontconfig/conf.d" 1
     fi
 fi
 
