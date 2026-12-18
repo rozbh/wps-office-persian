@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     Windows installer for WPS Office Persian (fa_IR) Spellcheck & MUI pack.
 .DESCRIPTION
