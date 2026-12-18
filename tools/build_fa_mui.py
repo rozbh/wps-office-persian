@@ -298,6 +298,22 @@ def main() -> int:
                 if not ok:
                     print(f"ERROR verifying addon {target_qm}: {info}", file=sys.stderr)
                     return 1
+            # Also compile zh_CN-only floating AI toolbar .qm modules (cfgsxa.qm / cfgsintranetv7.qm)
+            if addon_dir.name == "kpubaigcbox":
+                zh_dir = addon_dir / "mui/zh_CN"
+                for extra_name in ("cfgsxa.qm", "cfgsintranetv7.qm"):
+                    extra_qm = zh_dir / extra_name
+                    if extra_qm.is_file():
+                        base_qm = qm_tool.read_qm(extra_qm)
+                        new_qm, tr_c, tot_c = qm_tool.apply_glossary_to_qm(base_qm, exact_map, context_map)
+                        addon_tr += tr_c
+                        addon_total += tot_c
+                        target_qm = dst_dir / extra_name
+                        qm_tool.write_qm(new_qm, target_qm)
+                        ok, info = qm_tool.verify_qm_file(target_qm)
+                        if not ok:
+                            print(f"ERROR verifying addon {target_qm}: {info}", file=sys.stderr)
+                            return 1
         pct_a = (addon_tr / addon_total * 100.0) if addon_total else 0.0
         print(f"ADDONS ({addon_count:2d} pkgs) : {addon_tr:5d}/{addon_total:5d} ({pct_a:5.1f}%) Persian -> {out_addons}")
 

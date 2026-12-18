@@ -227,6 +227,14 @@ EOF
     <family>Times New Roman</family>
     <prefer><family>Liberation Serif</family><family>Vazirmatn</family><family>Droid Arabic Kufi</family><family>DejaVu Sans</family></prefer>
   </alias>
+  <alias>
+    <family>Calibri</family>
+    <prefer><family>Carlito</family><family>Vazirmatn</family><family>Droid Arabic Kufi</family><family>DejaVu Sans</family></prefer>
+  </alias>
+  <alias>
+    <family>Cantarell</family>
+    <prefer><family>Cantarell</family><family>Vazirmatn</family><family>Droid Arabic Kufi</family><family>DejaVu Sans</family></prefer>
+  </alias>
 </fontconfig>
 EOF
     } > "${conf_file}"
