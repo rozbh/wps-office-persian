@@ -12,6 +12,7 @@
 #        ./installers/install_linux.sh
 
 set -euo pipefail
+umask 022
 
 RAW_BASE="${WPS_PERSIAN_BASE_URL:-https://raw.githubusercontent.com/rozbh/wps-office-persian/main/Build/Persian}"
 PACK_NAME="wps-persian-full-pack.tar.xz"
@@ -32,7 +33,7 @@ TMP_WORK=""
 
 cleanup() {
     if [[ -n "${TMP_WORK}" && -d "${TMP_WORK}" ]]; then
-        rm -rf "${TMP_WORK}"
+        rm -rf "${TMP_WORK:?}"
     fi
 }
 trap cleanup EXIT
@@ -109,35 +110,56 @@ resolve_payload_paths() {
         return 0
     fi
 
-    # Mode 3: One-line remote install (curl | bash) — download lightweight ~1.7 MB Persian pack
+    # Mode 3: One-line remote install (curl | bash) — download lightweight ~2 MB Persian pack
     TMP_WORK="$(mktemp -d)"
+    if command -v xz >/dev/null 2>&1; then
+        PACK_NAME="wps-persian-full-pack.tar.xz"
+    else
+        PACK_NAME="wps-persian-full-pack.zip"
+    fi
     echo "Downloading Persian WPS pack (${PACK_NAME})..."
     download_file "${RAW_BASE}/${PACK_NAME}" "${TMP_WORK}/${PACK_NAME}"
-    if download_file "${RAW_BASE}/SHA256SUMS.txt" "${TMP_WORK}/SHA256SUMS.txt" 2>/dev/null; then
-        if command -v sha256sum >/dev/null 2>&1; then
-            expected="$(awk -v f="${PACK_NAME}" '$2 == f {print $1}' "${TMP_WORK}/SHA256SUMS.txt")"
-            if [[ -n "${expected}" ]]; then
-                actual="$(sha256sum "${TMP_WORK}/${PACK_NAME}" | awk '{print $1}')"
-                if [[ "${expected}" != "${actual}" ]]; then
-                    echo "Error: SHA-256 verification failed for ${PACK_NAME}!" >&2
-                    exit 1
-                fi
-                echo "  [+] SHA-256 verified (${actual:0:12}...)"
-            fi
-        fi
+    download_file "${RAW_BASE}/SHA256SUMS.txt" "${TMP_WORK}/SHA256SUMS.txt"
+
+    local expected actual=""
+    expected="$(awk -v f="${PACK_NAME}" '$2 == f {print tolower($1)}' "${TMP_WORK}/SHA256SUMS.txt")"
+    if [[ -z "${expected}" ]]; then
+        echo "Error: Could not find expected SHA-256 for ${PACK_NAME} in SHA256SUMS.txt!" >&2
+        exit 1
     fi
+    if command -v sha256sum >/dev/null 2>&1; then
+        actual="$(sha256sum "${TMP_WORK}/${PACK_NAME}" | awk '{print tolower($1)}')"
+    elif command -v shasum >/dev/null 2>&1; then
+        actual="$(shasum -a 256 "${TMP_WORK}/${PACK_NAME}" | awk '{print tolower($1)}')"
+    elif command -v python3 >/dev/null 2>&1; then
+        actual="$(python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "${TMP_WORK}/${PACK_NAME}")"
+    else
+        echo "Error: sha256sum, shasum, or python3 is required to verify download integrity." >&2
+        exit 1
+    fi
+    if [[ "${expected}" != "${actual}" ]]; then
+        echo "Error: SHA-256 verification failed for ${PACK_NAME}!" >&2
+        exit 1
+    fi
+    echo "  [+] SHA-256 verified (${actual:0:12}...)"
 
     mkdir -p "${TMP_WORK}/pack"
-    if command -v xz >/dev/null 2>&1; then
-        tar -xJf "${TMP_WORK}/${PACK_NAME}" -C "${TMP_WORK}/pack"
+    if [[ "${PACK_NAME}" == *.tar.xz ]]; then
+        tar --no-same-owner -xJf "${TMP_WORK}/${PACK_NAME}" -C "${TMP_WORK}/pack"
     else
-        # Fallback for minimal systems without xz-utils: download .zip instead
-        PACK_NAME="wps-persian-full-pack.zip"
-        download_file "${RAW_BASE}/${PACK_NAME}" "${TMP_WORK}/${PACK_NAME}"
         if command -v unzip >/dev/null 2>&1; then
             unzip -q "${TMP_WORK}/${PACK_NAME}" -d "${TMP_WORK}/pack"
         elif command -v python3 >/dev/null 2>&1; then
-            python3 -m zipfile -e "${TMP_WORK}/${PACK_NAME}" "${TMP_WORK}/pack"
+            python3 - "${TMP_WORK}/${PACK_NAME}" "${TMP_WORK}/pack" <<'PY'
+import os, sys, zipfile
+zip_path, dest = sys.argv[1], os.path.realpath(sys.argv[2])
+with zipfile.ZipFile(zip_path) as zf:
+    for member in zf.infolist():
+        target = os.path.realpath(os.path.join(dest, member.filename))
+        if os.path.commonpath([dest, target]) != dest:
+            raise RuntimeError(f"Unsafe path in archive: {member.filename}")
+    zf.extractall(dest)
+PY
         else
             echo "Error: xz, unzip, or python3 is required to extract ${PACK_NAME}." >&2
             exit 1
@@ -171,11 +193,11 @@ install_dict_to_dir() {
     local use_root="$2"
     if [[ "${use_root}" -eq 1 ]]; then
         run_root mkdir -p "${target_dir}"
-        run_root rm -rf "${target_dir}/fa_IR"
+        run_root rm -rf "${target_dir:?}/fa_IR"
         run_root cp -r "${DICT_SRC}" "${target_dir}/fa_IR"
     else
         mkdir -p "${target_dir}"
-        rm -rf "${target_dir}/fa_IR"
+        rm -rf "${target_dir:?}/fa_IR"
         cp -r "${DICT_SRC}" "${target_dir}/fa_IR"
     fi
     echo "  [+] Installed Persian spellcheck dictionary -> ${target_dir}/fa_IR"
@@ -187,11 +209,11 @@ install_mui_to_dir() {
     local use_root="$3"
     if [[ "${use_root}" -eq 1 ]]; then
         run_root mkdir -p "${target_dir}"
-        run_root rm -rf "${target_dir}/fa_IR"
+        run_root rm -rf "${target_dir:?}/fa_IR"
         run_root cp -r "${src_dir}" "${target_dir}/fa_IR"
     else
         mkdir -p "${target_dir}"
-        rm -rf "${target_dir}/fa_IR"
+        rm -rf "${target_dir:?}/fa_IR"
         cp -r "${src_dir}" "${target_dir}/fa_IR"
         # Refresh cached Normal.dotm copy if WPS previously created one
         local cached_tpl

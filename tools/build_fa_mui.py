@@ -122,19 +122,33 @@ def build_persian_normal_dotm(src_dotm: Path, dst_dotm: Path) -> None:
             zout.writestr(item, content)
 
 
+def _detect_default_mui_dir(locale_name: str, fallback: Path) -> Path:
+    candidates = [
+        ROOT / "Build/MUI/mui" / locale_name,
+        Path("/opt/kingsoft/wps-office/office6/mui") / locale_name,
+        Path("/usr/lib/office6/mui") / locale_name,
+        Path("/var/lib/flatpak/app/com.wps.Office/current/active/files/extra/wps-office/office6/mui")
+        / locale_name,
+    ]
+    for c in candidates:
+        if c.is_dir():
+            return c
+    return fallback
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--base-mui",
         type=Path,
-        default=ROOT / "Build/MUI/mui/en_US",
-        help="Path to en_US base MUI folder",
+        default=_detect_default_mui_dir("en_US", ROOT / "Build/MUI/mui/en_US"),
+        help="Path to en_US base MUI folder (auto-detected from system/Flatpak WPS if installed)",
     )
     parser.add_argument(
         "--rtl-template-mui",
         type=Path,
-        default=ROOT / "Build/MUI/mui/ug_CN",
-        help="Path to RTL template source MUI folder (ug_CN)",
+        default=_detect_default_mui_dir("ar_SA", ROOT / "Build/MUI/mui/fa_IR"),
+        help="Path to RTL template source MUI folder (ar_SA or fa_IR)",
     )
     parser.add_argument(
         "--glossary",
@@ -166,6 +180,14 @@ def main() -> int:
         help="Also export editable Qt Linguist .ts files to src/mui-fa_IR/ts/",
     )
     args = parser.parse_args()
+
+    if not args.base_mui.is_dir() or not any(args.base_mui.glob("*.qm")):
+        print(
+            f"ERROR: Base en_US MUI directory not found or has no .qm files: {args.base_mui}\n"
+            "Pass --base-mui /path/to/wps-office/office6/mui/en_US from a WPS Office installation.",
+            file=sys.stderr,
+        )
+        return 1
 
     out_mui = args.out_mui
     out_mui.mkdir(parents=True, exist_ok=True)
@@ -227,8 +249,9 @@ def main() -> int:
 
     # 4. RTL Persian Normal.dotm (skip ar_SA builtin.wpt which embeds Arabic style names)
     src_dotm = args.rtl_template_mui / "templates/Normal.dotm"
-    if src_dotm.is_file():
-        build_persian_normal_dotm(src_dotm, out_mui / "templates/Normal.dotm")
+    dst_dotm = out_mui / "templates/Normal.dotm"
+    if src_dotm.is_file() and src_dotm.resolve() != dst_dotm.resolve():
+        build_persian_normal_dotm(src_dotm, dst_dotm)
     old_wpt = out_mui / "templates/builtin.wpt"
     if old_wpt.exists():
         old_wpt.unlink()

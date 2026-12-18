@@ -11,6 +11,7 @@
 #        ./installers/install_macos.sh
 
 set -euo pipefail
+umask 022
 
 RAW_BASE="${WPS_PERSIAN_BASE_URL:-https://raw.githubusercontent.com/rozbh/wps-office-persian/main/Build/Persian}"
 PACK_NAME="wps-persian-full-pack.zip"
@@ -29,7 +30,7 @@ TMP_WORK=""
 
 cleanup() {
     if [[ -n "${TMP_WORK}" && -d "${TMP_WORK}" ]]; then
-        rm -rf "${TMP_WORK}"
+        rm -rf "${TMP_WORK:?}"
     fi
 }
 trap cleanup EXIT
@@ -59,12 +60,36 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
+download_file() {
+    local url="$1"
+    local dst="$2"
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsSL "${url}" -o "${dst}"
+    elif command -v wget >/dev/null 2>&1; then
+        wget -qO "${dst}" "${url}"
+    else
+        echo "Error: curl or wget is required for remote installation." >&2
+        exit 1
+    fi
+}
+
+run_root() {
+    if [[ "${EUID}" -eq 0 ]]; then
+        "$@"
+    elif [[ -r /dev/tty ]]; then
+        sudo "$@" </dev/tty
+    else
+        sudo "$@"
+    fi
+}
+
 resolve_payload_paths() {
     # Mode 1: Cloned repo
     if [[ -n "${REPO_ROOT}" && -f "${REPO_ROOT}/Build/DICTS/dicts/fa_IR/main.aff" ]]; then
         DICT_SRC="${REPO_ROOT}/Build/DICTS/dicts/fa_IR"
         MUI_SRC="${REPO_ROOT}/Build/MUI/mui-wps12/fa_IR"
         [[ -d "${MUI_SRC}" ]] || MUI_SRC="${REPO_ROOT}/Build/MUI/mui/fa_IR"
+        ADDONS_SRC="${REPO_ROOT}/Build/MUI/mui-wps12/addons"
         return 0
     fi
 
@@ -79,30 +104,42 @@ resolve_payload_paths() {
         DICT_SRC="${base}/dicts/fa_IR"
         MUI_SRC="${base}/mui-wps12/fa_IR"
         [[ -d "${MUI_SRC}" ]] || MUI_SRC="${base}/mui/fa_IR"
+        ADDONS_SRC="${base}/mui-wps12/addons"
         return 0
     fi
 
     # Mode 3: One-line remote install (curl | bash)
     TMP_WORK="$(mktemp -d)"
     echo "Downloading Persian WPS pack (${PACK_NAME})..."
-    curl -fsSL "${RAW_BASE}/${PACK_NAME}" -o "${TMP_WORK}/${PACK_NAME}"
-    if curl -fsSL "${RAW_BASE}/SHA256SUMS.txt" -o "${TMP_WORK}/SHA256SUMS.txt" 2>/dev/null; then
-        expected="$(awk -v f="${PACK_NAME}" '$2 == f {print $1}' "${TMP_WORK}/SHA256SUMS.txt")"
-        if [[ -n "${expected}" && -x "$(command -v shasum || true)" ]]; then
-            actual="$(shasum -a 256 "${TMP_WORK}/${PACK_NAME}" | awk '{print $1}')"
-            if [[ "${expected}" != "${actual}" ]]; then
-                echo "Error: SHA-256 verification failed for ${PACK_NAME}!" >&2
-                exit 1
-            fi
-            echo "  [+] SHA-256 verified (${actual:0:12}...)"
-        fi
+    download_file "${RAW_BASE}/${PACK_NAME}" "${TMP_WORK}/${PACK_NAME}"
+    download_file "${RAW_BASE}/SHA256SUMS.txt" "${TMP_WORK}/SHA256SUMS.txt"
+
+    local expected actual=""
+    expected="$(awk -v f="${PACK_NAME}" '$2 == f {print tolower($1)}' "${TMP_WORK}/SHA256SUMS.txt")"
+    if [[ -z "${expected}" ]]; then
+        echo "Error: Could not find expected SHA-256 for ${PACK_NAME} in SHA256SUMS.txt!" >&2
+        exit 1
     fi
+    if command -v shasum >/dev/null 2>&1; then
+        actual="$(shasum -a 256 "${TMP_WORK}/${PACK_NAME}" | awk '{print tolower($1)}')"
+    elif command -v sha256sum >/dev/null 2>&1; then
+        actual="$(sha256sum "${TMP_WORK}/${PACK_NAME}" | awk '{print tolower($1)}')"
+    else
+        echo "Error: shasum or sha256sum is required to verify download integrity." >&2
+        exit 1
+    fi
+    if [[ "${expected}" != "${actual}" ]]; then
+        echo "Error: SHA-256 verification failed for ${PACK_NAME}!" >&2
+        exit 1
+    fi
+    echo "  [+] SHA-256 verified (${actual:0:12}...)"
 
     mkdir -p "${TMP_WORK}/pack"
     unzip -q "${TMP_WORK}/${PACK_NAME}" -d "${TMP_WORK}/pack"
     DICT_SRC="${TMP_WORK}/pack/dicts/fa_IR"
     MUI_SRC="${TMP_WORK}/pack/mui-wps12/fa_IR"
     [[ -d "${MUI_SRC}" ]] || MUI_SRC="${TMP_WORK}/pack/mui/fa_IR"
+    ADDONS_SRC="${TMP_WORK}/pack/mui-wps12/addons"
 }
 
 APP_CANDIDATES=(
@@ -121,21 +158,31 @@ install_into() {
     local base="$1"
     local need_sudo="$2"
     local cmd_prefix=()
-    if [[ "${need_sudo}" -eq 1 && "${EUID}" -ne 0 ]]; then
-        cmd_prefix=(sudo)
+    if [[ "${need_sudo}" -eq 1 ]]; then
+        cmd_prefix=(run_root)
     fi
 
     "${cmd_prefix[@]}" mkdir -p "${base}/dicts/spellcheck" "${base}/dicts"
-    "${cmd_prefix[@]}" rm -rf "${base}/dicts/spellcheck/fa_IR" "${base}/dicts/fa_IR"
+    "${cmd_prefix[@]}" rm -rf "${base:?}/dicts/spellcheck/fa_IR" "${base:?}/dicts/fa_IR"
     "${cmd_prefix[@]}" cp -R "${DICT_SRC}" "${base}/dicts/spellcheck/fa_IR"
     "${cmd_prefix[@]}" cp -R "${DICT_SRC}" "${base}/dicts/fa_IR"
     echo "  [+] Installed Persian spellcheck -> ${base}/dicts/spellcheck/fa_IR"
 
     if [[ "${MODE}" == "full" ]]; then
         "${cmd_prefix[@]}" mkdir -p "${base}/mui"
-        "${cmd_prefix[@]}" rm -rf "${base}/mui/fa_IR"
+        "${cmd_prefix[@]}" rm -rf "${base:?}/mui/fa_IR"
         "${cmd_prefix[@]}" cp -R "${MUI_SRC}" "${base}/mui/fa_IR"
         echo "  [+] Installed Persian MUI        -> ${base}/mui/fa_IR"
+        if [[ -d "${ADDONS_SRC:-}" && -d "${base}/addons" ]]; then
+            for addon_dir in "${ADDONS_SRC}"/*; do
+                local name
+                name="$(basename "${addon_dir}")"
+                if [[ -d "${base}/addons/${name}/mui" && -d "${addon_dir}/mui/fa_IR" ]]; then
+                    "${cmd_prefix[@]}" rm -rf "${base:?}/addons/${name}/mui/fa_IR"
+                    "${cmd_prefix[@]}" cp -R "${addon_dir}/mui/fa_IR" "${base}/addons/${name}/mui/fa_IR"
+                fi
+            done
+        fi
     fi
 }
 
@@ -143,15 +190,18 @@ uninstall_from() {
     local base="$1"
     local need_sudo="$2"
     local cmd_prefix=()
-    if [[ "${need_sudo}" -eq 1 && "${EUID}" -ne 0 ]]; then
-        cmd_prefix=(sudo)
+    if [[ "${need_sudo}" -eq 1 ]]; then
+        cmd_prefix=(run_root)
     fi
     for sub in "dicts/spellcheck/fa_IR" "dicts/fa_IR" "mui/fa_IR"; do
         if [[ -d "${base}/${sub}" ]]; then
-            "${cmd_prefix[@]}" rm -rf "${base}/${sub}"
+            "${cmd_prefix[@]}" rm -rf "${base:?}/${sub}"
             echo "  [-] Removed ${base}/${sub}"
         fi
     done
+    if [[ -d "${base}/addons" ]]; then
+        "${cmd_prefix[@]}" find "${base}/addons" -type d -path "*/mui/fa_IR" -exec rm -rf {} + 2>/dev/null || true
+    fi
 }
 
 if [[ "${UNINSTALL}" -eq 1 ]]; then

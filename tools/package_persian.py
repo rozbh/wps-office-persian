@@ -34,17 +34,32 @@ def write_zip(entries: list[tuple[Path, str]], out_zip: Path) -> None:
                         zf.write(p, f"{arc_prefix}/{rel}")
 
 
+def _clean_tarinfo(ti: tarfile.TarInfo) -> tarfile.TarInfo:
+    """Strip host UID/GID/username from tar headers for privacy and safe root extraction."""
+    ti.uid = 0
+    ti.gid = 0
+    ti.uname = "root"
+    ti.gname = "root"
+    if ti.isdir():
+        ti.mode = 0o755
+    elif ti.mode & 0o111:
+        ti.mode = 0o755
+    else:
+        ti.mode = 0o644
+    return ti
+
+
 def write_tar_xz(entries: list[tuple[Path, str]], out_tar: Path) -> None:
     out_tar.parent.mkdir(parents=True, exist_ok=True)
     with tarfile.open(out_tar, "w:xz") as tf:
         for src_path, arc_prefix in entries:
             if src_path.is_file():
-                tf.add(src_path, arcname=arc_prefix)
+                tf.add(src_path, arcname=arc_prefix, filter=_clean_tarinfo)
             elif src_path.is_dir():
                 for p in sorted(src_path.rglob("*")):
                     if p.is_file():
                         rel = p.relative_to(src_path).as_posix()
-                        tf.add(p, arcname=f"{arc_prefix}/{rel}")
+                        tf.add(p, arcname=f"{arc_prefix}/{rel}", filter=_clean_tarinfo)
 
 
 def sha256_file(path: Path) -> str:

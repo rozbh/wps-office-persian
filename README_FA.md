@@ -99,7 +99,21 @@ curl -fsSL https://raw.githubusercontent.com/rozbh/wps-office-persian/main/insta
 
 WPS Office را کامل ببندید (از جمله آیکون کنار ساعت) و دستور دلخواه را در **PowerShell** اجرا کنید:
 
-**نصب کامل** (بررسی املا + بسته زبان فارسی WPS 11/12):
+**نصب کامل + فارسی‌سازی خودکار رابط کاربری** (بررسی املا + بسته زبان فارسی WPS 11/12):
+
+</div>
+
+<div dir="ltr">
+
+```powershell
+$env:WPS_SET_UI_PERSIAN="1"; irm https://raw.githubusercontent.com/rozbh/wps-office-persian/main/installers/install_windows.ps1 | iex
+```
+
+</div>
+
+<div dir="rtl">
+
+**نصب کامل بدون تغییر زبان فعلی منوها:**
 
 </div>
 
@@ -282,6 +296,8 @@ python3 tools/package_persian.py
 ---
 
 ## منابع و مجوزها
+
+این پروژه تحت مجوز **[Apache License 2.0](LICENSE)** منتشر شده است.
 
 - **واژه‌نامه املایی فارسی (`fa_IR`):** پروژه [Lilak](https://github.com/b00f/lilak) (مجوز Apache 2.0)، استخراج‌شده از زیرماژول `libreoffice-dictionaries-collection` در [wachin/wps-office-12-language-packs](https://github.com/wachin/wps-office-12-language-packs).
 - **مخازن پایه چندزبانه:** [wachin/wps-office-all-mui-win-language](https://github.com/wachin/wps-office-all-mui-win-language) و [wachin/wps-office-12-language-packs](https://github.com/wachin/wps-office-12-language-packs).

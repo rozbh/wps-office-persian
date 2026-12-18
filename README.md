@@ -1,49 +1,55 @@
 # WPS Office Persian (Farsi / `fa_IR`) Language Pack, RTL & Spell Check — Linux, Windows & macOS
 
-**Complete Persian (`fa_IR`) User Interface (MUI), RTL Defaults & Hunspell Spell Check Pack for WPS Office 11 & 12 across Linux (DEB/RPM/Arch/Flatpak/Snap), Windows, and macOS.**
+**Complete Persian / Farsi (`fa_IR`) User Interface (MUI), Right-to-Left (RTL) Document Defaults, Linux Persian Font Fix & Hunspell Spell Checker for WPS Office 11 & 12 (Writer, Spreadsheets, Presentation & PDF) on Linux (Ubuntu/Debian DEB, Fedora/openSUSE RPM, Arch AUR, Flathub Flatpak, Snap), Windows 10/11, and macOS.**
 
-> **فارسی:** بسته کامل **زبان فارسی (`fa_IR`)** و **غلط‌گیر املایی فارسی (Spell Check)** برای **WPS Office** در لینوکس (نسخه ۱۱ و ۱۲)، ویندوز و مک. برای راهنمای کامل فارسی، **[README_FA.md](README_FA.md)** را بخوانید.
+<div dir="rtl">
+
+> **فارسی‌ساز و غلط‌گیر املایی فارسی WPS Office:** بسته کامل **زبان فارسی (`fa_IR`)**، **راست‌چین پیش‌فرض (RTL)**، **تصحیح املای فارسی (Spell Check)** و **رفع مشکل نقطه‌ها و فونت فارسی در لینوکس** برای **WPS Office 11 و 12** در ویندوز، لینوکس (اوبونتو، دبیان، فدورا، آرچ، فلت‌پک و اسنپ) و مک. برای راهنمای کامل فارسی **[README_FA.md](README_FA.md)** را ببینید.
+
+</div>
 
 [![Platforms](https://img.shields.io/badge/Platforms-Linux%20%7C%20Windows%20%7C%20macOS-1793D1?logo=linux&logoColor=white)](#compatibility)
 [![WPS Office](https://img.shields.io/badge/WPS%20Office-11.x%20%26%2012.x-D71920)](#compatibility)
 [![Persian](https://img.shields.io/badge/Persian%20(fa__IR)-MUI%20%2B%20RTL%20%2B%20Spell%20Check-239F40)](#install-persian-fa_ir-on-all-platforms)
-[![Strings](https://img.shields.io/badge/Persian%20UI-16%2C300%2B%20Strings-2E7D32)](#highlights)
+[![Strings](https://img.shields.io/badge/Persian%20UI-16%2C500%2B%20Strings-2E7D32)](#highlights)
 [![Dictionary](https://img.shields.io/badge/Lilak%20Hunspell-104%2C024%20Stems-blue)](#highlights)
+[![License](https://img.shields.io/badge/License-Apache%202.0-orange)](LICENSE)
 
-**Read in:** **English** · [فارسی (Persian)](README_FA.md)
+**Read in:** **English** · [فارسی (Persian Guide)](README_FA.md)
 
 ---
 
 ## Highlights
 
-- **Persian Spell Check (`fa_IR`)**: Extracted from [`wachin/wps-office-12-language-packs`](https://github.com/wachin/wps-office-12-language-packs) (`libreoffice-dictionaries-collection/dicts/dict-fa`, upstream **Lilak** v3.3, Apache-2.0) — UTF-8 Hunspell with **104,024 stems**, ZWNJ (`نیم‌فاصله`) affix rules, and Arabic/Persian `ی`/`ک` normalization.
-- **Persian MUI & RTL Pack (`mui/fa_IR`)**: **16,300+ verified Persian UI strings, popups & button tooltips** across WPS 11 (16 `.qm`) and WPS 12 (23 core `.qm` + 65 addon modules covering Main Page, Writer, Sheets, Presentation, and PDF) aligned with Persian LibreOffice & Microsoft Office terminology (clean English fallback for untranslated strings), plus an **A4 RTL `Normal.dotm`** (`w:bidi="fa-IR"`), metric/guillemet `l10n` defaults (`cm`, `«»`), and WPS 11 & 12 language selector fixes (LCID `1065`).
-- **Cross-Platform 1-Line Installers & Clean Uninstallers**: Automatic installers for **Linux (DEB/RPM/Arch/Flatpak/Snap)**, **Windows**, and **macOS**, supporting **Full Pack (UI + Spell Check)**, **Spell Check Only** (keep English UI + Persian spell check), or clean **Uninstall** back to English.
-- **Zero-Dependency Qt `.qm` / `.ts` Toolkit**: Extract, translate in Qt Linguist, and compile WPS `.qm` packs using pure Python 3 ([`tools/qm_tool.py`](tools/qm_tool.py)).
+- **Persian / Farsi Spell Checker (`dicts/fa_IR`)**: Extracted from [`wachin/wps-office-12-language-packs`](https://github.com/wachin/wps-office-12-language-packs) (`libreoffice-dictionaries-collection/dicts/dict-fa`, upstream **Lilak** v3.3, Apache-2.0) — UTF-8 Hunspell dictionary with **104,024 stems**, ZWNJ (`نیم‌فاصله`) affix rules, and Arabic/Persian `ی`/`ک` normalization.
+- **Persian UI Translation & RTL Defaults (`mui/fa_IR`)**: **16,500+ verified Persian UI strings, popups, floating AI selection toolbar & button tooltips** across WPS 11 (16 `.qm` modules) and WPS 12 (23 core `.qm` + 65 addon packages covering Start Page, Writer, Spreadsheets/Sheets, Presentation/Slides, and PDF) aligned with Persian LibreOffice & Microsoft Office terminology, with clean English (`en_US`) fallback for untranslated items.
+- **A4 RTL Template & Linux Persian Font Fix**: Ships an **A4 Right-to-Left `Normal.dotm`** (`w:bidi="fa-IR"`, metric `cm`, Persian guillemets `«»`, LCID `1065`) plus an automatic Linux Fontconfig rule (`99-wps-persian-fonts.conf`) that prevents misplaced dots and squished Persian glyphs caused by `Noto Sans Arabic` / `Noto Naskh Arabic` variable fonts in WPS Writer.
+- **1-Line Cross-Platform Installers & Clean Uninstallers**: Automatic SHA-256-verified installers for **Linux (DEB/RPM/Arch/Flatpak/Snap)**, **Windows 10/11**, and **macOS** — install **Full Persian Pack (UI + Spell Check)**, **Spell Check Only** (keep English UI + Persian spell check), update in place by re-running, or cleanly **Uninstall** back to English.
+- **Zero-Dependency Qt `.qm` / `.ts` Toolkit**: Extract, edit in Qt Linguist, verify, and compile WPS 11 & WPS 12 compressed `.qm` translation packs using pure Python 3 ([`tools/qm_tool.py`](tools/qm_tool.py)).
 
 ---
 
 ## Compatibility
 
-| Platform | WPS Office Versions | Persian (`fa_IR`) Spell Check & MUI | Auto-Installer |
-| :--- | :--- | :---: | :--- |
-| **Linux (DEB / RPM / Arch)** | WPS 11.x & WPS 12.x | ✅ | `./installers/install_linux.sh` |
-| **Linux (Flatpak / Snap)** | `com.wps.Office` / Snap | ✅ | `./installers/install_linux.sh --user-only` |
-| **Windows 10 / 11** | WPS 11.x & WPS 12.x | ✅ | `installers\install_windows.bat` / `.ps1` |
-| **macOS (Intel & Apple Silicon)** | WPS Office for Mac | ✅ | `./installers/install_macos.sh` |
+| Platform / Package Format | WPS Office Versions | Persian Spell Check | Persian UI & RTL | Linux Font Fix | Auto-Installer |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| **Linux (Ubuntu/Debian `.deb`, Fedora/openSUSE `.rpm`, Arch AUR)** | WPS 11.x & WPS 12.x | ✅ | ✅ | ✅ | [`installers/install_linux.sh`](installers/install_linux.sh) |
+| **Linux (Flathub Flatpak `com.wps.Office` & Snap)** | WPS 11.x & WPS 12.x | ✅ | ✅ | ✅ | `install_linux.sh --user-only` |
+| **Windows 10 & Windows 11 (Per-user, MSI & Custom Drive)** | WPS 11.x & WPS 12.x | ✅ | ✅ | Native | [`installers/install_windows.ps1`](installers/install_windows.ps1) / [`.bat`](installers/install_windows.bat) |
+| **macOS (Intel & Apple Silicon — App Store & DMG)** | WPS Office for Mac | ✅ | ✅ | Native | [`installers/install_macos.sh`](installers/install_macos.sh) |
 
 ---
 
 ## Quick Download
 
-**Fastest way:** Skip `git clone` and use the [1-line installer below](#install-persian-fa_ir-on-all-platforms) (automatically downloads only the ~2 MB Persian pack and verifies its SHA-256 checksum).
+**Fastest way:** Skip `git clone` and run the [1-line installer for your OS below](#install-persian-fa_ir-on-all-platforms) (downloads only the ~2 MB pack, verifies its SHA-256 checksum, and installs automatically; re-running updates to the latest version).
 
-Or download pre-built archives directly from the repo (checksums in [`Build/Persian/SHA256SUMS.txt`](Build/Persian/SHA256SUMS.txt)):
+Or download standalone archives directly (SHA-256 checksums in [`Build/Persian/SHA256SUMS.txt`](Build/Persian/SHA256SUMS.txt)):
 
 | Package | Archive | What's Inside |
 | :--- | :--- | :--- |
-| **Persian Full Pack (Recommended)** | [`Build/Persian/wps-persian-full-pack.zip`](Build/Persian/wps-persian-full-pack.zip) · [`.tar.xz`](Build/Persian/wps-persian-full-pack.tar.xz) | `dicts/fa_IR` + WPS 11 & 12 `mui/fa_IR` + `lang_list` + `Office.conf.fa_IR` + all installers |
-| **Persian Spell Check Only** | [`Build/Persian/wps-persian-dict-fa_IR.zip`](Build/Persian/wps-persian-dict-fa_IR.zip) · [`.tar.xz`](Build/Persian/wps-persian-dict-fa_IR.tar.xz) | `fa_IR` (`main.aff`, `main.dic`, `dict.conf`) — keep any UI language |
+| **Persian Full Pack (Recommended)** | [`Build/Persian/wps-persian-full-pack.zip`](Build/Persian/wps-persian-full-pack.zip) · [`.tar.xz`](Build/Persian/wps-persian-full-pack.tar.xz) | `dicts/fa_IR` + WPS 11 & 12 `mui/fa_IR` + 65 WPS 12 addons + `lang_list` + `Office.conf.fa_IR` + all installers |
+| **Persian Spell Check Only** | [`Build/Persian/wps-persian-dict-fa_IR.zip`](Build/Persian/wps-persian-dict-fa_IR.zip) · [`.tar.xz`](Build/Persian/wps-persian-dict-fa_IR.tar.xz) | `fa_IR` (`main.aff`, `main.dic`, `dict.conf`) — keep English or any other UI language |
 | **Persian MUI (WPS 12)** | [`Build/Persian/wps-persian-mui-wps12-fa_IR.zip`](Build/Persian/wps-persian-mui-wps12-fa_IR.zip) · [`.tar.xz`](Build/Persian/wps-persian-mui-wps12-fa_IR.tar.xz) | Native WPS 12 compressed `.qm` modules (23 core + 65 addons), `Normal.dotm`, `l10n` |
 | **Persian MUI (WPS 11)** | [`Build/Persian/wps-persian-mui-fa_IR.zip`](Build/Persian/wps-persian-mui-fa_IR.zip) · [`.tar.xz`](Build/Persian/wps-persian-mui-fa_IR.tar.xz) | WPS 11 `.qm` modules (16 files), `lang.conf`, `Normal.dotm`, `l10n` |
 
@@ -51,27 +57,27 @@ Or download pre-built archives directly from the repo (checksums in [`Build/Pers
 
 ## Install Persian (`fa_IR`) on All Platforms
 
-> **Before installing:** Open WPS Office **once** and close it completely so its config folders are created.
+> **Before installing:** Open WPS Office **once** and close it completely so its configuration folders exist.
 
-### Linux (WPS 11, WPS 12, Flathub Flatpak & Snap)
+### Linux (Ubuntu, Debian, Fedora, Arch, Flathub Flatpak & Snap)
 
-**One-line install (downloads ~2 MB pack + SHA-256 verify, no `git clone` needed):**
+**One-line install / update (downloads ~2 MB pack + strict SHA-256 verification, no `git clone` needed):**
 
 ```bash
-# Full install (Persian Spell Check + WPS 11/12 MUI + enable Persian UI in Office.conf):
+# Full install (Persian Spell Check + WPS 11/12 MUI + enable Persian UI + Persian font fix):
 curl -fsSL https://raw.githubusercontent.com/rozbh/wps-office-persian/main/installers/install_linux.sh | bash -s -- --set-ui-persian
+
+# Flathub Flatpak / Snap / user-only install (no sudo required):
+curl -fsSL https://raw.githubusercontent.com/rozbh/wps-office-persian/main/installers/install_linux.sh | bash -s -- --user-only --set-ui-persian
 
 # Spell Check ONLY (keep English / current UI):
 curl -fsSL https://raw.githubusercontent.com/rozbh/wps-office-persian/main/installers/install_linux.sh | bash -s -- --dict-only
 
-# Flathub / user-only install (no sudo):
-curl -fsSL https://raw.githubusercontent.com/rozbh/wps-office-persian/main/installers/install_linux.sh | bash -s -- --user-only --set-ui-persian
-
-# Clean uninstall & restore backups:
+# Clean uninstall & restore English UI:
 curl -fsSL https://raw.githubusercontent.com/rozbh/wps-office-persian/main/installers/install_linux.sh | bash -s -- --uninstall
 ```
 
-*(Offline / local archive: extract `wps-persian-full-pack.tar.xz` and run `./install_linux.sh --set-ui-persian`.)*
+*(Offline archive: extract `wps-persian-full-pack.tar.xz` and run `./install_linux.sh --set-ui-persian`.)*
 
 <details>
 <summary><strong>Manual Linux installation paths (WPS 12, WPS 11, Flatpak & Snap)</strong></summary>
@@ -79,11 +85,11 @@ curl -fsSL https://raw.githubusercontent.com/rozbh/wps-office-persian/main/insta
 - **WPS Office 12 (DEB / RPM / Arch):**
   ```bash
   sudo mkdir -p /opt/kingsoft/wps-office/office6/dicts/spellcheck
-  sudo cp -r Build/DICTS/dicts/fa_IR /opt/kingsoft/wps-office/office6/dicts/spellcheck/
-  sudo cp -r Build/MUI/mui/fa_IR /opt/kingsoft/wps-office/office6/mui/
+  sudo cp -r Build/DICTS/dicts/fa_IR /opt/kingsoft/wps-office/office6/dicts/spellcheck/fa_IR
+  sudo cp -r Build/MUI/mui-wps12/fa_IR /opt/kingsoft/wps-office/office6/mui/fa_IR
   sudo cp Fix-language-selector/lang_list_wps12.json /opt/kingsoft/wps-office/office6/mui/lang_list/lang_list.json
   ```
-  To switch UI to Persian in **WPS 12** (where the switcher button is hidden), copy [`Fix-language-selector/Office.conf.fa_IR`](Fix-language-selector/Office.conf.fa_IR) to `~/.config/Kingsoft/Office.conf`:
+  To switch UI to Persian in **WPS 12** (where the switcher icon is hidden), copy [`Fix-language-selector/Office.conf.fa_IR`](Fix-language-selector/Office.conf.fa_IR) to `~/.config/Kingsoft/Office.conf`:
   ```ini
   [General]
   languages=fa_IR
@@ -91,6 +97,7 @@ curl -fsSL https://raw.githubusercontent.com/rozbh/wps-office-persian/main/insta
   [6.0]
   common\DefaultLanguage=1065
   common\Local\UILanguage=1065
+  common\onlineLangPath=klangfair_1.0.0
   wpsoffice\Application%20Settings\AppComponentMode=prome_independ
   wpsoffice\Application%20Settings\AppComponentModeInstall=prome_independ
   ```
@@ -102,18 +109,21 @@ curl -fsSL https://raw.githubusercontent.com/rozbh/wps-office-persian/main/insta
 
 </details>
 
-### Windows (Windows 10 & 11)
+### Windows (Windows 10 & Windows 11)
 
-Close WPS Office (including the system tray icon), then run the **1-line PowerShell installer** (downloads ~3.3 MB zip + SHA-256 verify):
+Close WPS Office completely (including the system tray icon), then run the **1-line PowerShell installer** (auto-detects `%LOCALAPPDATA%`, `Program Files`, `%APPDATA%`, and custom install drives via Registry, with strict SHA-256 verification):
 
 ```powershell
-# Full install (Persian Spell Check + WPS 11/12 MUI):
+# Full install + switch WPS UI to Persian automatically:
+$env:WPS_SET_UI_PERSIAN="1"; irm https://raw.githubusercontent.com/rozbh/wps-office-persian/main/installers/install_windows.ps1 | iex
+
+# Full install (keep current UI language until switched in WPS Settings):
 irm https://raw.githubusercontent.com/rozbh/wps-office-persian/main/installers/install_windows.ps1 | iex
 
 # Spell Check ONLY (keep English UI):
 $env:WPS_DICT_ONLY="1"; irm https://raw.githubusercontent.com/rozbh/wps-office-persian/main/installers/install_windows.ps1 | iex
 
-# Uninstall:
+# Clean uninstall & restore English:
 $env:WPS_UNINSTALL="1"; irm https://raw.githubusercontent.com/rozbh/wps-office-persian/main/installers/install_windows.ps1 | iex
 ```
 
@@ -124,7 +134,7 @@ $env:WPS_UNINSTALL="1"; irm https://raw.githubusercontent.com/rozbh/wps-office-p
 
 1. Press `Win + R` → `%LOCALAPPDATA%\Kingsoft\WPS Office` → open your `<version>\office6` folder.
 2. Copy `Build\DICTS\dicts\fa_IR` into `office6\dicts\spellcheck\fa_IR` (and `office6\dicts\fa_IR`).
-3. *(Optional)* Copy `Build\MUI\mui\fa_IR` into `office6\mui\fa_IR`.
+3. *(Optional)* Copy `Build\MUI\mui-wps12\fa_IR` (WPS 12) or `Build\MUI\mui\fa_IR` (WPS 11) into `office6\mui\fa_IR`.
 
 </details>
 
@@ -136,10 +146,10 @@ Quit WPS Office (`Cmd + Q`), then run the **1-line installer** in Terminal:
 # Full install (Persian Spell Check + MUI):
 curl -fsSL https://raw.githubusercontent.com/rozbh/wps-office-persian/main/installers/install_macos.sh | bash
 
-# Spell Check ONLY:
+# Spell Check ONLY (keep English UI):
 curl -fsSL https://raw.githubusercontent.com/rozbh/wps-office-persian/main/installers/install_macos.sh | bash -s -- --dict-only
 
-# Uninstall:
+# Clean uninstall:
 curl -fsSL https://raw.githubusercontent.com/rozbh/wps-office-persian/main/installers/install_macos.sh | bash -s -- --uninstall
 ```
 
@@ -148,12 +158,12 @@ curl -fsSL https://raw.githubusercontent.com/rozbh/wps-office-persian/main/insta
 <details>
 <summary><strong>Manual macOS installation paths</strong></summary>
 
-Copy `Build/DICTS/dicts/fa_IR` and `Build/MUI/mui/fa_IR` into the user WPS container (safe for Mac App Store code signing):
+Copy `Build/DICTS/dicts/fa_IR` and `Build/MUI/mui-wps12/fa_IR` into the user WPS container (preserves Mac App Store code signing):
 ```bash
 BASE="$HOME/Library/Containers/com.kingsoft.wpsoffice.mac/Data/Library/Application Support/Kingsoft/office6"
 mkdir -p "$BASE/dicts/spellcheck" "$BASE/mui"
 cp -R Build/DICTS/dicts/fa_IR "$BASE/dicts/spellcheck/fa_IR"
-cp -R Build/MUI/mui/fa_IR "$BASE/mui/fa_IR"
+cp -R Build/MUI/mui-wps12/fa_IR "$BASE/mui/fa_IR"
 ```
 
 </details>
@@ -164,52 +174,88 @@ cp -R Build/MUI/mui/fa_IR "$BASE/mui/fa_IR"
 
 1. **Fully restart WPS Office** (exit tray icon on Windows / `Cmd + Q` on macOS / close all windows on Linux) and create a **New Blank Document** (`سند خالی جدید`).
 2. **Enable Persian Spell Check:** Go to **Review** (`بازبینی`) → **Spell Check ⌵** (`بررسی املا ⌵`) → **Set Spell Check Language** (`تنظیم زبان`) → select **`فارسی (ایران)` / `Persian (Iran)`** → click **Set As Default** (`تنظیم به‌عنوان پیش‌فرض`) → **OK**.
-3. **Check the status bar:** In the bottom-left corner of WPS Writer, ensure **Spell Check** is **Enabled** (not Disabled). Test with `سلام` / `کتاب‌ها` (valid) and `سلاام` / `کتتاب` (red underline + Persian suggestions).
+3. **Check the status bar:** In the bottom-left corner of WPS Writer, ensure **Spell Check** is **Enabled**. Test with `سلام` / `کتاب‌ها` (valid) and `سلاام` / `کتتاب` (red underline + Persian suggestions).
 4. **Switch UI Language (Optional):**
-   - **WPS 11 (Linux), Windows, macOS:** Click the top-right **Switch Language** icon → **`فارسی (ایران)`** → Apply & restart.
-   - **WPS 12 (Linux):** Run `./installers/install_linux.sh --set-ui-persian` (sets `languages=fa_IR`, LCID `1065`) & restart.
-   - **English UI + Persian Spell Check:** Install with `--dict-only` / `-DictOnly` and complete Step 2 above.
-5. **RTL & Half-Space (`نیم‌فاصله / ZWNJ`):**
-   - Use the **Right-to-Left** button on the **Home** tab (`Ctrl + Right Shift`). With `fa_IR` MUI installed, new documents default to A4 RTL (`fa-IR`) automatically.
-   - Type half-space (ZWNJ) with **`Shift + Space`** (or `Ctrl + Shift + 2` on Windows) for proper spell checking of `می‌روم`, `کتاب‌ها`, `خانه‌ای`.
+   - **Linux WPS 12 / Flathub:** Run with `--set-ui-persian` (sets `languages=fa_IR`, LCID `1065`).
+   - **Windows / macOS / WPS 11:** Click **Global Settings → Switch Language** → **`فارسی (ایران)`** → Apply & restart (or pass `$env:WPS_SET_UI_PERSIAN="1"` on Windows).
+   - **Keep English UI + Persian Spell Check:** Install with `--dict-only` / `-DictOnly` and complete Step 2 above.
+5. **RTL & Persian Half-Space (`نیم‌فاصله / ZWNJ`):**
+   - Use the **Right-to-Left** button on the **Home** tab (`Ctrl + Right Shift`). With `fa_IR` MUI installed, new documents default to **A4 RTL (`fa-IR`)** automatically.
+   - Type half-space (ZWNJ) with **`Shift + Space`** (or `Ctrl + Shift + 2` on Windows) for accurate Persian morphology and spell checking (`می‌روم`, `کتاب‌ها`, `خانه‌ای`).
    - **Recommended Persian fonts:** [Vazirmatn](https://github.com/rastikerdar/vazirmatn), B Nazanin, B Roya, B Titr, and Tahoma.
 
 ---
 
+<div dir="rtl">
+
 ## راهنمای سریع فارسی (Persian Quick Start)
 
-نصب سریع **زبان فارسی و غلط‌گیر املایی فارسی در WPS Office** فقط با **یک دستور** (بدون نیاز به کلون کل مخزن، فقط دانلود بسته ۲ مگابایتی فارسی):
+نصب و به‌روزرسانی سریع **فارسی‌ساز و غلط‌گیر املایی فارسی WPS Office** فقط با **یک دستور** (دانلود بسته ۲ مگابایتی فارسی + بررسی امنیتی SHA-256، بدون نیاز به `git clone`):
 
-- **لینوکس (WPS 11، WPS 12، Flathub و Snap):**
-  ```bash
-  curl -fsSL https://raw.githubusercontent.com/rozbh/wps-office-persian/main/installers/install_linux.sh | bash -s -- --set-ui-persian
-  ```
-- **ویندوز (PowerShell):**
-  ```powershell
-  irm https://raw.githubusercontent.com/rozbh/wps-office-persian/main/installers/install_windows.ps1 | iex
-  ```
-  *(یا فایل [`wps-persian-full-pack.zip`](Build/Persian/wps-persian-full-pack.zip) را دانلود و استخراج کرده و روی `install_windows.bat` دوبار کلیک کنید.)*
-- **مک (macOS):**
-  ```bash
-  curl -fsSL https://raw.githubusercontent.com/rozbh/wps-office-persian/main/installers/install_macos.sh | bash
-  ```
+**لینوکس (اوبونتو، دبیان، فدورا، آرچ، Flathub Flatpak و Snap):**
+
+</div>
+
+<div dir="ltr">
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/rozbh/wps-office-persian/main/installers/install_linux.sh | bash -s -- --set-ui-persian
+```
+
+</div>
+
+<div dir="rtl">
+
+**ویندوز ۱۰ و ۱۱ (در PowerShell — نصب کامل + فارسی‌سازی رابط کاربری):**
+
+</div>
+
+<div dir="ltr">
+
+```powershell
+$env:WPS_SET_UI_PERSIAN="1"; irm https://raw.githubusercontent.com/rozbh/wps-office-persian/main/installers/install_windows.ps1 | iex
+```
+
+</div>
+
+<div dir="rtl">
+
+*(یا فایل [`wps-persian-full-pack.zip`](Build/Persian/wps-persian-full-pack.zip) را استخراج کرده و روی `install_windows.bat` دوبار کلیک کنید.)*
+
+**مک (macOS):**
+
+</div>
+
+<div dir="ltr">
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/rozbh/wps-office-persian/main/installers/install_macos.sh | bash
+```
+
+</div>
+
+<div dir="rtl">
 
 پس از نصب، WPS Office را کامل ببندید و دوباره باز کنید؛ سپس در WPS Writer از مسیر **بازبینی (`Review`) ← بررسی املا (`Spell Check ⌵`) ← تنظیم زبان (`Set Language`)** گزینه **فارسی (ایران)** را انتخاب و پیش‌فرض کنید.
 
-📖 **راهنمای کامل و مفصل فارسی:** [README_FA.md](README_FA.md)
+📖 **راهنمای کامل و مفصل فارسی:** **[README_FA.md](README_FA.md)**
+
+</div>
 
 ---
 
 ## Troubleshooting & FAQ
 
-- **Persian shows in "Set Language", but words aren't underlined:** Confirm **Spell Check** is **Enabled** in the bottom-left status bar, and test in a **new document** (pasted text from English docs keeps `en-US` tags — press `Ctrl+A` and re-apply `Persian (Iran)`). On WPS 12 Linux, verify `/opt/kingsoft/wps-office/office6/dicts/spellcheck/fa_IR/` contains `main.aff`, `main.dic`, and `dict.conf`.
-- **Language switcher button missing on WPS 12 Linux:** Chinese WPS 12 Linux builds hide it — use `./installers/install_linux.sh --set-ui-persian` or edit `~/.config/Kingsoft/Office.conf` directly.
+- **Persian letters have misplaced dots or look squished on Linux (`سلام خوبی`):** Linux systems often fall back from `Arial`/`Calibri` to `Noto Sans Arabic` / `Noto Naskh Arabic` variable fonts (`[wght]`), which use OpenType GPOS-decomposed dot marks that WPS Writer misaligns. Running `install_linux.sh` automatically installs `99-wps-persian-fonts.conf` to prefer precomposed Persian fonts (**Vazirmatn**, **Droid Arabic Kufi**, **DejaVu Sans**) and updates `Normal.dotm`. Install `vazirmatn` (`sudo dnf install vazirmatn-vf-fonts` / `sudo apt install fonts-vazirmatn`) for the sharpest rendering.
+- **Persian appears in "Set Language", but misspelled words aren't underlined:** Confirm **Spell Check** is **Enabled** in the bottom-left status bar, and test in a **new blank document** (text pasted from English documents carries `en-US` language tags — press `Ctrl + A` and re-apply `Persian (Iran)`).
+- **Why are a few `WPS AI` ribbon tab buttons still in English/Chinese?** Unlike standard WPS tabs and the floating AI selection toolbar (which use `.qm` files and are translated), WPS 12's `WPS AI` ribbon tab fetches encrypted protobuf labels from Kingsoft's cloud server (`KFpccomb`) and falls back to strings compiled inside `libkwpscopilot.so` / `libkpdfcopilot.so`.
+- **Language switcher icon is hidden on WPS 12 Linux:** Run `./installers/install_linux.sh --set-ui-persian` (configures `Office.conf` with `languages=fa_IR` and LCID `1065`).
+- **How do I update to the latest release?** Re-run the exact same 1-line `curl` / `irm` command and restart WPS Office — it replaces outdated files cleanly while keeping your original English backup intact.
 - **Export to PDF fails on Debian 12 / Ubuntu 24.04 (`libtiff5`):**
   ```bash
   sudo apt install libtiff6
   sudo ln -s /usr/lib/x86_64-linux-gnu/libtiff.so.6 /usr/lib/x86_64-linux-gnu/libtiff.so.5
   ```
-- **After updating WPS Office:** Re-run the installer script if a WPS update resets `/opt/kingsoft/wps-office/` or creates a new Windows `<version>` directory.
 
 ---
 
@@ -218,18 +264,20 @@ cp -R Build/MUI/mui/fa_IR "$BASE/mui/fa_IR"
 Pure Python 3 scripts — no Qt `lrelease` required:
 
 ```bash
-python3 tools/extract_fa_dict.py                                                                # Re-extract fa_IR dict from wachin/wps-office-12-language-packs
-python3 tools/build_fa_mui.py --base-mui /path/to/office6/mui/en_US \
-  --rtl-template-mui /path/to/office6/mui/ar_SA \
-  --out-mui Build/MUI/mui-wps12/fa_IR --base-addons /path/to/office6/addons                    # Rebuild WPS 12 Persian MUI + addons from src/mui-fa_IR/glossary_fa_IR.json
-python3 tools/qm_tool.py extract Build/MUI/mui/fa_IR src/mui-fa_IR/ts --language fa_IR         # Export editable .ts files for Qt Linguist
-python3 tools/qm_tool.py compile src/mui-fa_IR/ts Build/MUI/mui/fa_IR                          # Compile edited .ts files -> .qm
-python3 tools/qm_tool.py verify Build/MUI/mui-wps12/fa_IR && python3 tools/package_persian.py  # Verify .qm binaries & rebuild Build/Persian/ archives
+python3 tools/extract_fa_dict.py                                               # Re-extract fa_IR dict from wachin/wps-office-12-language-packs
+python3 tools/build_fa_mui.py --out-mui Build/MUI/mui-wps12/fa_IR \
+  --base-addons /path/to/office6/addons                                        # Rebuild WPS 12 Persian MUI + addons (auto-detects installed WPS en_US/ar_SA)
+python3 tools/qm_tool.py extract Build/MUI/mui/fa_IR src/mui-fa_IR/ts          # Export editable .ts files for Qt Linguist
+python3 tools/qm_tool.py compile src/mui-fa_IR/ts Build/MUI/mui/fa_IR          # Compile edited .ts files -> .qm
+python3 tools/qm_tool.py verify Build/MUI/mui-wps12/fa_IR                      # Verify compiled .qm binary structure & hashes
+python3 tools/package_persian.py                                               # Rebuild Build/Persian/ archives & SHA256SUMS.txt
 ```
 
 ---
 
-## Credits & Licenses
+## Credits & License
 
-- **Persian (`fa_IR`) Dictionary:** [Lilak Persian Spell Checking Dictionary](https://github.com/b00f/lilak) (Apache-2.0), extracted from [`wachin/libreoffice-dictionaries-collection/dicts/dict-fa`](https://github.com/wachin/libreoffice-dictionaries-collection/tree/main/dicts/dict-fa) via [`wachin/wps-office-12-language-packs`](https://github.com/wachin/wps-office-12-language-packs).
-- **Upstream Multi-Language Projects:** [`wachin/wps-office-all-mui-win-language`](https://github.com/wachin/wps-office-all-mui-win-language) and [`wachin/wps-office-12-language-packs`](https://github.com/wachin/wps-office-12-language-packs) (for 50+ other WPS Office languages).
+Licensed under the **[Apache License 2.0](LICENSE)**.
+
+- **Persian (`fa_IR`) Spell Check Dictionary:** [Lilak Persian Spell Checking Dictionary](https://github.com/b00f/lilak) (Apache-2.0), extracted from [`wachin/libreoffice-dictionaries-collection/dicts/dict-fa`](https://github.com/wachin/libreoffice-dictionaries-collection/tree/main/dicts/dict-fa) via [`wachin/wps-office-12-language-packs`](https://github.com/wachin/wps-office-12-language-packs).
+- **Upstream Multi-Language Projects:** [`wachin/wps-office-all-mui-win-language`](https://github.com/wachin/wps-office-all-mui-win-language) and [`wachin/wps-office-12-language-packs`](https://github.com/wachin/wps-office-12-language-packs).

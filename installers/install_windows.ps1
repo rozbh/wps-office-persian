@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Windows installer for WPS Office Persian (fa_IR) Spellcheck & MUI pack.
 .DESCRIPTION
@@ -16,6 +16,7 @@
 [CmdletBinding()]
 param(
     [switch]$DictOnly,
+    [switch]$SetUiPersian,
     [switch]$Uninstall
 )
 
@@ -26,8 +27,9 @@ try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 } catch {}
 
-if ($env:WPS_DICT_ONLY -eq "1")  { $DictOnly  = $true }
-if ($env:WPS_UNINSTALL -eq "1")  { $Uninstall = $true }
+if ($env:WPS_DICT_ONLY -eq "1")      { $DictOnly      = $true }
+if ($env:WPS_SET_UI_PERSIAN -eq "1") { $SetUiPersian  = $true }
+if ($env:WPS_UNINSTALL -eq "1")      { $Uninstall     = $true }
 
 $RawBase  = if ($env:WPS_PERSIAN_BASE_URL) { $env:WPS_PERSIAN_BASE_URL } else { "https://raw.githubusercontent.com/rozbh/wps-office-persian/main/Build/Persian" }
 $PackName = "wps-persian-full-pack.zip"
@@ -68,21 +70,18 @@ function Resolve-PayloadPaths {
 
     Write-Host "Downloading Persian WPS pack ($PackName)..." -ForegroundColor Cyan
     Invoke-WebRequest -Uri "$RawBase/$PackName" -OutFile $zipPath -UseBasicParsing
+    Invoke-WebRequest -Uri "$RawBase/SHA256SUMS.txt" -OutFile $sumPath -UseBasicParsing
 
-    try {
-        Invoke-WebRequest -Uri "$RawBase/SHA256SUMS.txt" -OutFile $sumPath -UseBasicParsing
-        $expected = (Get-Content $sumPath | Where-Object { $_ -match "\s+$([regex]::Escape($PackName))$" } | Select-Object -First 1)
-        if ($expected) {
-            $expectedHash = ($expected -split "\s+")[0].ToLowerInvariant()
-            $actualHash   = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
-            if ($expectedHash -ne $actualHash) {
-                throw "SHA-256 verification failed for $PackName!"
-            }
-            Write-Host "  [+] SHA-256 verified ($($actualHash.Substring(0,12))...)" -ForegroundColor Green
-        }
-    } catch {
-        if ($_.Exception.Message -like "*SHA-256*") { throw }
+    $expected = (Get-Content $sumPath | Where-Object { $_ -match "\s+$([regex]::Escape($PackName))$" } | Select-Object -First 1)
+    if (-not $expected) {
+        throw "Could not find expected SHA-256 hash for $PackName in SHA256SUMS.txt!"
     }
+    $expectedHash = ($expected -split "\s+")[0].ToLowerInvariant()
+    $actualHash   = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($expectedHash -ne $actualHash) {
+        throw "SHA-256 verification failed for $PackName!"
+    }
+    Write-Host "  [+] SHA-256 verified ($($actualHash.Substring(0,12))...)" -ForegroundColor Green
 
     $extractDir = Join-Path $script:TmpWork "pack"
     Expand-Archive -Path $zipPath -DestinationPath $extractDir -Force
@@ -114,6 +113,34 @@ function Get-WpsOffice6Paths {
                     if (Test-Path $o6) { $found.Add($o6) }
                 }
             }
+        }
+    }
+
+    # Also inspect Windows Registry InstallRoot for custom installation drives/folders
+    foreach ($regKey in @(
+        "HKCU:\Software\Kingsoft\Office\6.0\Common",
+        "HKLM:\SOFTWARE\Kingsoft\Office\6.0\Common",
+        "HKLM:\SOFTWARE\WOW6432Node\Kingsoft\Office\6.0\Common"
+    )) {
+        if (Test-Path $regKey) {
+            try {
+                $props = Get-ItemProperty -Path $regKey -ErrorAction SilentlyContinue
+                foreach ($propName in @("InstallRoot", "Path")) {
+                    $val = $props.$propName
+                    if ($val -and (Test-Path $val)) {
+                        if ((Split-Path -Leaf $val) -ieq "office6") {
+                            $found.Add($val)
+                        } else {
+                            $subO6 = Join-Path $val "office6"
+                            if (Test-Path $subO6) { $found.Add($subO6) }
+                            Get-ChildItem -Path $val -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+                                $vO6 = Join-Path $_.FullName "office6"
+                                if (Test-Path $vO6) { $found.Add($vO6) }
+                            }
+                        }
+                    }
+                }
+            } catch {}
         }
     }
 
@@ -185,7 +212,7 @@ try {
                     }
                 }
             }
-            foreach ($ll in @("mui\lang_list\lang_list.json", "mui\lang_list\lang_list_community.json")) {
+                foreach ($ll in @("mui\lang_list\lang_list.json", "mui\lang_list\lang_list_community.json")) {
                 $orig = Join-Path $o6 $ll
                 $bak  = "$orig.backup.fa_IR"
                 if (Test-Path $bak) {
@@ -193,6 +220,17 @@ try {
                     Write-Host "  [-] Restored $orig" -ForegroundColor Yellow
                 }
             }
+        }
+        $regCommon = "HKCU:\Software\Kingsoft\Office\6.0\Common"
+        if (Test-Path $regCommon) {
+            try {
+                $curLang = (Get-ItemProperty -Path $regCommon -ErrorAction SilentlyContinue).Language
+                if ($curLang -eq "fa_IR") {
+                    Set-ItemProperty -Path $regCommon -Name "Language" -Value "en_US" -ErrorAction SilentlyContinue
+                    Set-ItemProperty -Path $regCommon -Name "DefaultLanguage" -Value 1033 -ErrorAction SilentlyContinue
+                    Write-Host "  [-] Reset WPS Windows Registry UI language to English (en_US)" -ForegroundColor Yellow
+                }
+            } catch {}
         }
         Write-Host "Uninstall complete. Please restart WPS Office." -ForegroundColor Green
         exit 0
@@ -257,6 +295,16 @@ try {
         } catch {
             Write-Warning "Skipped $o6 (may require Administrator privileges): $_"
         }
+    }
+
+    if ($SetUiPersian -and -not $DictOnly) {
+        $regCommon = "HKCU:\Software\Kingsoft\Office\6.0\Common"
+        if (-not (Test-Path $regCommon)) {
+            New-Item -Path $regCommon -Force | Out-Null
+        }
+        Set-ItemProperty -Path $regCommon -Name "Language" -Value "fa_IR"
+        Set-ItemProperty -Path $regCommon -Name "DefaultLanguage" -Value 1065
+        Write-Host "  [+] Set WPS UI language to Persian (fa_IR / LCID 1065) in Windows Registry" -ForegroundColor Green
     }
 
     Write-Host ""
