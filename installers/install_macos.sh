@@ -1,0 +1,202 @@
+#!/usr/bin/env bash
+# macOS installer for WPS Office Persian (fa_IR) Spellcheck & MUI
+# Supports: /Applications/wpsoffice.app, ~/Applications/wpsoffice.app, and App Store container paths.
+#
+# Works in 3 ways:
+#   1. One-line remote install (no git clone needed, downloads ~1.7 MB pack + SHA-256 verify):
+#        curl -fsSL https://raw.githubusercontent.com/rozbh/wps-office-persian/main/installers/install_macos.sh | bash
+#   2. From an extracted wps-persian-full-pack.zip / .tar.xz folder:
+#        ./install_macos.sh
+#   3. From a cloned git repository:
+#        ./installers/install_macos.sh
+
+set -euo pipefail
+
+RAW_BASE="${WPS_PERSIAN_BASE_URL:-https://raw.githubusercontent.com/rozbh/wps-office-persian/main/Build/Persian}"
+PACK_NAME="wps-persian-full-pack.zip"
+
+SOURCE_PATH="${BASH_SOURCE[0]:-}"
+SCRIPT_DIR=""
+REPO_ROOT=""
+if [[ -n "${SOURCE_PATH}" && -f "${SOURCE_PATH}" ]]; then
+    SCRIPT_DIR="$(cd "$(dirname "${SOURCE_PATH}")" && pwd)"
+    REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+fi
+
+MODE="full"
+UNINSTALL=0
+TMP_WORK=""
+
+cleanup() {
+    if [[ -n "${TMP_WORK}" && -d "${TMP_WORK}" ]]; then
+        rm -rf "${TMP_WORK}"
+    fi
+}
+trap cleanup EXIT
+
+usage() {
+    cat <<'EOF'
+Usage: install_macos.sh [OPTIONS]
+
+One-line remote install:
+  curl -fsSL https://raw.githubusercontent.com/rozbh/wps-office-persian/main/installers/install_macos.sh | bash
+
+Options:
+  --dict-only   Install only the Persian (fa_IR) spellcheck dictionary
+  --full        Install Persian spellcheck + Persian MUI (default)
+  --uninstall   Remove installed Persian fa_IR files
+  -h, --help    Show this help message
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --dict-only) MODE="dict-only"; shift ;;
+        --full) MODE="full"; shift ;;
+        --uninstall) UNINSTALL=1; shift ;;
+        -h|--help) usage; exit 0 ;;
+        *) echo "Unknown option: $1" >&2; usage; exit 1 ;;
+    esac
+done
+
+resolve_payload_paths() {
+    # Mode 1: Cloned repo
+    if [[ -n "${REPO_ROOT}" && -f "${REPO_ROOT}/Build/DICTS/dicts/fa_IR/main.aff" ]]; then
+        DICT_SRC="${REPO_ROOT}/Build/DICTS/dicts/fa_IR"
+        MUI_SRC="${REPO_ROOT}/Build/MUI/mui-wps12/fa_IR"
+        [[ -d "${MUI_SRC}" ]] || MUI_SRC="${REPO_ROOT}/Build/MUI/mui/fa_IR"
+        return 0
+    fi
+
+    # Mode 2: Extracted standalone wps-persian-full-pack
+    local base=""
+    if [[ -n "${SCRIPT_DIR}" && -f "${SCRIPT_DIR}/dicts/fa_IR/main.aff" ]]; then
+        base="${SCRIPT_DIR}"
+    elif [[ -n "${REPO_ROOT}" && -f "${REPO_ROOT}/dicts/fa_IR/main.aff" ]]; then
+        base="${REPO_ROOT}"
+    fi
+    if [[ -n "${base}" ]]; then
+        DICT_SRC="${base}/dicts/fa_IR"
+        MUI_SRC="${base}/mui-wps12/fa_IR"
+        [[ -d "${MUI_SRC}" ]] || MUI_SRC="${base}/mui/fa_IR"
+        return 0
+    fi
+
+    # Mode 3: One-line remote install (curl | bash)
+    TMP_WORK="$(mktemp -d)"
+    echo "Downloading Persian WPS pack (${PACK_NAME})..."
+    curl -fsSL "${RAW_BASE}/${PACK_NAME}" -o "${TMP_WORK}/${PACK_NAME}"
+    if curl -fsSL "${RAW_BASE}/SHA256SUMS.txt" -o "${TMP_WORK}/SHA256SUMS.txt" 2>/dev/null; then
+        expected="$(awk -v f="${PACK_NAME}" '$2 == f {print $1}' "${TMP_WORK}/SHA256SUMS.txt")"
+        if [[ -n "${expected}" && -x "$(command -v shasum || true)" ]]; then
+            actual="$(shasum -a 256 "${TMP_WORK}/${PACK_NAME}" | awk '{print $1}')"
+            if [[ "${expected}" != "${actual}" ]]; then
+                echo "Error: SHA-256 verification failed for ${PACK_NAME}!" >&2
+                exit 1
+            fi
+            echo "  [+] SHA-256 verified (${actual:0:12}...)"
+        fi
+    fi
+
+    mkdir -p "${TMP_WORK}/pack"
+    unzip -q "${TMP_WORK}/${PACK_NAME}" -d "${TMP_WORK}/pack"
+    DICT_SRC="${TMP_WORK}/pack/dicts/fa_IR"
+    MUI_SRC="${TMP_WORK}/pack/mui-wps12/fa_IR"
+    [[ -d "${MUI_SRC}" ]] || MUI_SRC="${TMP_WORK}/pack/mui/fa_IR"
+}
+
+APP_CANDIDATES=(
+    "/Applications/wpsoffice.app/Contents/Resources/office6"
+    "${HOME}/Applications/wpsoffice.app/Contents/Resources/office6"
+)
+
+USER_CANDIDATES=(
+    "${HOME}/Library/Containers/com.kingsoft.wpsoffice.mac/Data/Library/Application Support/Kingsoft/office6"
+    "${HOME}/Library/Application Support/Kingsoft/office6"
+)
+
+install_into() {
+    local base="$1"
+    local need_sudo="$2"
+    local cmd_prefix=()
+    if [[ "${need_sudo}" -eq 1 && "${EUID}" -ne 0 ]]; then
+        cmd_prefix=(sudo)
+    fi
+
+    "${cmd_prefix[@]}" mkdir -p "${base}/dicts/spellcheck" "${base}/dicts"
+    "${cmd_prefix[@]}" rm -rf "${base}/dicts/spellcheck/fa_IR" "${base}/dicts/fa_IR"
+    "${cmd_prefix[@]}" cp -R "${DICT_SRC}" "${base}/dicts/spellcheck/fa_IR"
+    "${cmd_prefix[@]}" cp -R "${DICT_SRC}" "${base}/dicts/fa_IR"
+    echo "  [+] Installed Persian spellcheck -> ${base}/dicts/spellcheck/fa_IR"
+
+    if [[ "${MODE}" == "full" ]]; then
+        "${cmd_prefix[@]}" mkdir -p "${base}/mui"
+        "${cmd_prefix[@]}" rm -rf "${base}/mui/fa_IR"
+        "${cmd_prefix[@]}" cp -R "${MUI_SRC}" "${base}/mui/fa_IR"
+        echo "  [+] Installed Persian MUI        -> ${base}/mui/fa_IR"
+    fi
+}
+
+uninstall_from() {
+    local base="$1"
+    local need_sudo="$2"
+    local cmd_prefix=()
+    if [[ "${need_sudo}" -eq 1 && "${EUID}" -ne 0 ]]; then
+        cmd_prefix=(sudo)
+    fi
+    for sub in "dicts/spellcheck/fa_IR" "dicts/fa_IR" "mui/fa_IR"; do
+        if [[ -d "${base}/${sub}" ]]; then
+            "${cmd_prefix[@]}" rm -rf "${base}/${sub}"
+            echo "  [-] Removed ${base}/${sub}"
+        fi
+    done
+}
+
+if [[ "${UNINSTALL}" -eq 1 ]]; then
+    echo "=== Uninstalling WPS Office Persian (fa_IR) Pack on macOS ==="
+    for p in "${USER_CANDIDATES[@]}"; do
+        [[ -d "${p}" ]] && uninstall_from "${p}" 0
+    done
+    for p in "${APP_CANDIDATES[@]}"; do
+        [[ -d "${p}" ]] && uninstall_from "${p}" 1
+    done
+    echo "Done! Quit WPS Office (Cmd+Q) and reopen it."
+    exit 0
+fi
+
+resolve_payload_paths
+
+if [[ ! -f "${DICT_SRC}/main.aff" || ! -f "${DICT_SRC}/main.dic" ]]; then
+    echo "Error: Persian dictionary source not found at ${DICT_SRC}" >&2
+    exit 1
+fi
+
+echo "=== Installing WPS Office Persian (fa_IR) Pack on macOS [mode: ${MODE}] ==="
+
+for p in "${USER_CANDIDATES[@]}"; do
+    parent_dir="$(dirname "${p}")"
+    if [[ -d "${parent_dir}" || "${p}" == "${HOME}/Library/Application Support/Kingsoft/office6" ]]; then
+        echo "-> User library (${p}):"
+        install_into "${p}" 0
+    fi
+done
+
+for p in "${APP_CANDIDATES[@]}"; do
+    if [[ -d "${p}" ]]; then
+        if [[ -w "${p}" ]]; then
+            echo "-> App bundle (${p}):"
+            install_into "${p}" 0
+        else
+            echo "  [i] Found ${p} (read-only/App Store signed). User container installation above is recommended."
+        fi
+    fi
+done
+
+echo ""
+echo "Installation complete!"
+echo "Next steps:"
+echo "  1. Quit WPS Office completely (Cmd + Q) and reopen it."
+echo "  2. Enable Persian spellcheck: Review -> Spell Check -> Set Language -> فارسی (ایران) / Persian (Iran)."
+if [[ "${MODE}" == "full" ]]; then
+    echo "  3. Switch UI language in WPS Preferences / Language Switcher -> فارسی (ایران) and restart."
+fi

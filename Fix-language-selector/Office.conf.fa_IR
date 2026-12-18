@@ -1,0 +1,9 @@
+[General]
+languages=fa_IR
+
+[6.0]
+common\DefaultLanguage=1065
+common\Local\UILanguage=1065
+common\onlineLangPath=klangfair_1.0.0
+wpsoffice\Application%20Settings\AppComponentMode=prome_independ
+wpsoffice\Application%20Settings\AppComponentModeInstall=prome_independ

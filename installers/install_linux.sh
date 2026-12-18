@@ -1,0 +1,506 @@
+#!/usr/bin/env bash
+# Cross-distro Linux installer for WPS Office Persian (fa_IR) Spellcheck & MUI
+# Supports: WPS Office 11, WPS Office 12 (DEB/RPM/Arch/AUR), Flathub Flatpak, and Snap.
+#
+# Works in 3 ways:
+#   1. One-line remote install (no git clone needed, downloads ~1.7 MB pack + SHA-256 verify):
+#        curl -fsSL https://raw.githubusercontent.com/rozbh/wps-office-persian/main/installers/install_linux.sh | bash
+#        curl -fsSL https://raw.githubusercontent.com/rozbh/wps-office-persian/main/installers/install_linux.sh | bash -s -- --set-ui-persian
+#   2. From an extracted wps-persian-full-pack.tar.xz / .zip folder:
+#        ./install_linux.sh
+#   3. From a cloned git repository:
+#        ./installers/install_linux.sh
+
+set -euo pipefail
+
+RAW_BASE="${WPS_PERSIAN_BASE_URL:-https://raw.githubusercontent.com/rozbh/wps-office-persian/main/Build/Persian}"
+PACK_NAME="wps-persian-full-pack.tar.xz"
+
+SOURCE_PATH="${BASH_SOURCE[0]:-}"
+SCRIPT_DIR=""
+REPO_ROOT=""
+if [[ -n "${SOURCE_PATH}" && -f "${SOURCE_PATH}" ]]; then
+    SCRIPT_DIR="$(cd "$(dirname "${SOURCE_PATH}")" && pwd)"
+    REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+fi
+
+MODE="full"           # full | dict-only
+USER_ONLY=0
+SET_UI_PERSIAN=0
+UNINSTALL=0
+TMP_WORK=""
+
+cleanup() {
+    if [[ -n "${TMP_WORK}" && -d "${TMP_WORK}" ]]; then
+        rm -rf "${TMP_WORK}"
+    fi
+}
+trap cleanup EXIT
+
+usage() {
+    cat <<'EOF'
+Usage: install_linux.sh [OPTIONS]
+
+One-line remote install:
+  curl -fsSL https://raw.githubusercontent.com/rozbh/wps-office-persian/main/installers/install_linux.sh | bash
+  curl -fsSL https://raw.githubusercontent.com/rozbh/wps-office-persian/main/installers/install_linux.sh | bash -s -- --set-ui-persian
+
+Options:
+  --dict-only        Install only the Persian (fa_IR) spellcheck dictionary
+  --full             Install Persian spellcheck + Persian MUI + language selector (default)
+  --user-only        Install only in user profile / Flatpak / Snap directories (no sudo)
+  --set-ui-persian   Also set WPS interface language to fa_IR (LCID 1065) in Office.conf
+  --uninstall        Remove installed Persian fa_IR files and restore backed-up config files
+  -h, --help         Show this help message
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --dict-only) MODE="dict-only"; shift ;;
+        --full) MODE="full"; shift ;;
+        --user-only) USER_ONLY=1; shift ;;
+        --set-ui-persian) SET_UI_PERSIAN=1; shift ;;
+        --uninstall) UNINSTALL=1; shift ;;
+        -h|--help) usage; exit 0 ;;
+        *) echo "Unknown option: $1" >&2; usage; exit 1 ;;
+    esac
+done
+
+download_file() {
+    local url="$1"
+    local dst="$2"
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsSL "${url}" -o "${dst}"
+    elif command -v wget >/dev/null 2>&1; then
+        wget -qO "${dst}" "${url}"
+    else
+        echo "Error: curl or wget is required for remote installation." >&2
+        exit 1
+    fi
+}
+
+resolve_payload_paths() {
+    # Mode 1: Running from cloned repo (repo/installers/install_linux.sh)
+    if [[ -n "${REPO_ROOT}" && -f "${REPO_ROOT}/Build/DICTS/dicts/fa_IR/main.aff" ]]; then
+        DICT_SRC="${REPO_ROOT}/Build/DICTS/dicts/fa_IR"
+        MUI_SRC_V11="${REPO_ROOT}/Build/MUI/mui/fa_IR"
+        MUI_SRC_V12="${REPO_ROOT}/Build/MUI/mui-wps12/fa_IR"
+        ADDONS_SRC_V12="${REPO_ROOT}/Build/MUI/mui-wps12/addons"
+        LANG_LIST_V11="${REPO_ROOT}/Fix-language-selector/lang_list_community.json"
+        LANG_LIST_V12="${REPO_ROOT}/Fix-language-selector/lang_list_wps12.json"
+        return 0
+    fi
+
+    # Mode 2: Running from extracted standalone wps-persian-full-pack
+    local base=""
+    if [[ -n "${SCRIPT_DIR}" && -f "${SCRIPT_DIR}/dicts/fa_IR/main.aff" ]]; then
+        base="${SCRIPT_DIR}"
+    elif [[ -n "${REPO_ROOT}" && -f "${REPO_ROOT}/dicts/fa_IR/main.aff" ]]; then
+        base="${REPO_ROOT}"
+    fi
+    if [[ -n "${base}" ]]; then
+        DICT_SRC="${base}/dicts/fa_IR"
+        MUI_SRC_V11="${base}/mui/fa_IR"
+        MUI_SRC_V12="${base}/mui-wps12/fa_IR"
+        ADDONS_SRC_V12="${base}/mui-wps12/addons"
+        LANG_LIST_V11="${base}/lang_list/lang_list_community.json"
+        LANG_LIST_V12="${base}/lang_list/lang_list.json"
+        return 0
+    fi
+
+    # Mode 3: One-line remote install (curl | bash) — download lightweight ~1.7 MB Persian pack
+    TMP_WORK="$(mktemp -d)"
+    echo "Downloading Persian WPS pack (${PACK_NAME})..."
+    download_file "${RAW_BASE}/${PACK_NAME}" "${TMP_WORK}/${PACK_NAME}"
+    if download_file "${RAW_BASE}/SHA256SUMS.txt" "${TMP_WORK}/SHA256SUMS.txt" 2>/dev/null; then
+        if command -v sha256sum >/dev/null 2>&1; then
+            expected="$(awk -v f="${PACK_NAME}" '$2 == f {print $1}' "${TMP_WORK}/SHA256SUMS.txt")"
+            if [[ -n "${expected}" ]]; then
+                actual="$(sha256sum "${TMP_WORK}/${PACK_NAME}" | awk '{print $1}')"
+                if [[ "${expected}" != "${actual}" ]]; then
+                    echo "Error: SHA-256 verification failed for ${PACK_NAME}!" >&2
+                    exit 1
+                fi
+                echo "  [+] SHA-256 verified (${actual:0:12}...)"
+            fi
+        fi
+    fi
+
+    mkdir -p "${TMP_WORK}/pack"
+    tar -xJf "${TMP_WORK}/${PACK_NAME}" -C "${TMP_WORK}/pack"
+    DICT_SRC="${TMP_WORK}/pack/dicts/fa_IR"
+    MUI_SRC_V11="${TMP_WORK}/pack/mui/fa_IR"
+    MUI_SRC_V12="${TMP_WORK}/pack/mui-wps12/fa_IR"
+    ADDONS_SRC_V12="${TMP_WORK}/pack/mui-wps12/addons"
+    LANG_LIST_V11="${TMP_WORK}/pack/lang_list/lang_list_community.json"
+    LANG_LIST_V12="${TMP_WORK}/pack/lang_list/lang_list.json"
+}
+
+run_root() {
+    if [[ "${EUID}" -eq 0 ]]; then
+        "$@"
+    elif command -v sudo >/dev/null 2>&1; then
+        sudo "$@"
+    else
+        echo "Error: root privileges (sudo) are required for system installation: $*" >&2
+        exit 1
+    fi
+}
+
+install_dict_to_dir() {
+    local target_dir="$1"
+    local use_root="$2"
+    if [[ "${use_root}" -eq 1 ]]; then
+        run_root mkdir -p "${target_dir}"
+        run_root rm -rf "${target_dir}/fa_IR"
+        run_root cp -r "${DICT_SRC}" "${target_dir}/fa_IR"
+    else
+        mkdir -p "${target_dir}"
+        rm -rf "${target_dir}/fa_IR"
+        cp -r "${DICT_SRC}" "${target_dir}/fa_IR"
+    fi
+    echo "  [+] Installed Persian spellcheck dictionary -> ${target_dir}/fa_IR"
+}
+
+install_mui_to_dir() {
+    local src_dir="$1"
+    local target_dir="$2"
+    local use_root="$3"
+    if [[ "${use_root}" -eq 1 ]]; then
+        run_root mkdir -p "${target_dir}"
+        run_root rm -rf "${target_dir}/fa_IR"
+        run_root cp -r "${src_dir}" "${target_dir}/fa_IR"
+    else
+        mkdir -p "${target_dir}"
+        rm -rf "${target_dir}/fa_IR"
+        cp -r "${src_dir}" "${target_dir}/fa_IR"
+    fi
+    echo "  [+] Installed Persian MUI language pack    -> ${target_dir}/fa_IR"
+}
+
+install_online_lang_pool() {
+    local kingsoft_base="$1"
+    if [[ ! -d "${ADDONS_SRC_V12:-}" || ! -d "${MUI_SRC_V12:-}" ]]; then
+        return 0
+    fi
+    for product in wps_intl wps; do
+        local pool="${kingsoft_base}/${product}/addons/pool/linux-x64/klangfair_1.0.0"
+        mkdir -p "${pool}"
+        rm -rf "${pool}/fa_IR" "${pool}/addons"
+        cp -r "${MUI_SRC_V12}" "${pool}/fa_IR"
+        cp -r "${ADDONS_SRC_V12}" "${pool}/addons"
+    done
+    echo "  [+] Installed Main Page Persian addons     -> ${kingsoft_base}/wps_intl/addons/pool/linux-x64/klangfair_1.0.0"
+}
+
+install_system_addons() {
+    local sys_office6="$1"
+    if [[ ! -d "${ADDONS_SRC_V12:-}" || ! -d "${sys_office6}/addons" ]]; then
+        return 0
+    fi
+    for addon_dir in "${ADDONS_SRC_V12}"/*; do
+        local name
+        name="$(basename "${addon_dir}")"
+        if [[ -d "${sys_office6}/addons/${name}/mui" && -d "${addon_dir}/mui/fa_IR" ]]; then
+            run_root rm -rf "${sys_office6}/addons/${name}/mui/fa_IR"
+            run_root cp -r "${addon_dir}/mui/fa_IR" "${sys_office6}/addons/${name}/mui/fa_IR"
+        fi
+    done
+    echo "  [+] Installed Main Page Persian addons     -> ${sys_office6}/addons/*/mui/fa_IR"
+}
+
+pick_mui_src_for_office6() {
+    local office6_dir="$1"
+    if [[ -d "${MUI_SRC_V12}" && ( -f "${office6_dir}/mui/en_US/kdesign.qm" || -f "${office6_dir}/mui/lang_list/lang_list.json" ) ]]; then
+        echo "${MUI_SRC_V12}"
+    else
+        echo "${MUI_SRC_V11}"
+    fi
+}
+
+patch_lang_lists_system() {
+    local sys_office6="$1"
+    local ll_dir="${sys_office6}/mui/lang_list"
+    if [[ ! -d "${ll_dir}" ]]; then
+        return 0
+    fi
+    if [[ -f "${ll_dir}/lang_list_community.json" && -f "${LANG_LIST_V11}" ]]; then
+        if [[ ! -f "${ll_dir}/lang_list_community.json.backup.fa_IR" ]]; then
+            run_root cp "${ll_dir}/lang_list_community.json" "${ll_dir}/lang_list_community.json.backup.fa_IR"
+        fi
+        run_root cp "${LANG_LIST_V11}" "${ll_dir}/lang_list_community.json"
+        echo "  [+] Updated WPS 11 language selector       -> ${ll_dir}/lang_list_community.json"
+    fi
+    if [[ -f "${ll_dir}/lang_list.json" && -f "${LANG_LIST_V12}" ]]; then
+        if [[ ! -f "${ll_dir}/lang_list.json.backup.fa_IR" ]]; then
+            run_root cp "${ll_dir}/lang_list.json" "${ll_dir}/lang_list.json.backup.fa_IR"
+        fi
+        run_root cp "${LANG_LIST_V12}" "${ll_dir}/lang_list.json"
+        echo "  [+] Updated WPS 12 language selector       -> ${ll_dir}/lang_list.json"
+    fi
+}
+
+configure_office_conf_persian() {
+    local conf_file="$1"
+    local conf_dir
+    conf_dir="$(dirname "${conf_file}")"
+    mkdir -p "${conf_dir}"
+    if [[ -f "${conf_file}" && ! -f "${conf_file}.backup.fa_IR" ]]; then
+        cp "${conf_file}" "${conf_file}.backup.fa_IR"
+        echo "  [+] Backed up Office.conf                  -> ${conf_file}.backup.fa_IR"
+    fi
+    if command -v python3 >/dev/null 2>&1 && [[ -f "${conf_file}" ]]; then
+        python3 - "${conf_file}" <<'PY'
+import sys, re
+from pathlib import Path
+
+p = Path(sys.argv[1])
+text = p.read_text(encoding="utf-8", errors="ignore")
+
+def set_key(section: str, key: str, value: str, content: str) -> str:
+    sec_pat = re.compile(rf"^(\[{re.escape(section)}\][^\[]*)", re.MULTILINE)
+    m = sec_pat.search(content)
+    line = f"{key}={value}"
+    if not m:
+        sep = "\n" if content and not content.endswith("\n") else ""
+        return content + f"{sep}\n[{section}]\n{line}\n"
+    block = m.group(1)
+    key_pat = re.compile(rf"^{re.escape(key)}=.*$", re.MULTILINE)
+    if key_pat.search(block):
+        new_block = key_pat.sub(lambda _: line, block, count=1)
+    else:
+        if not block.endswith("\n"):
+            block += "\n"
+        new_block = block + line + "\n"
+    return content[:m.start(1)] + new_block + content[m.end(1):]
+
+text = set_key("General", "languages", "fa_IR", text)
+text = set_key("6.0", r"common\DefaultLanguage", "1065", text)
+text = set_key("6.0", r"common\Local\UILanguage", "1065", text)
+text = set_key("6.0", r"common\onlineLangPath", "klangfair_1.0.0", text)
+p.write_text(text, encoding="utf-8")
+PY
+    else
+        cat > "${conf_file}" <<'EOF'
+[General]
+languages=fa_IR
+
+[6.0]
+common\DefaultLanguage=1065
+common\Local\UILanguage=1065
+common\onlineLangPath=klangfair_1.0.0
+wpsoffice\Application%20Settings\AppComponentMode=prome_independ
+wpsoffice\Application%20Settings\AppComponentModeInstall=prome_independ
+EOF
+    fi
+    echo "  [+] Configured Office.conf for Persian     -> ${conf_file} (fa_IR / LCID 1065)"
+}
+
+has_flatpak_wps() {
+    if [[ -d "${HOME}/.var/app/com.wps.Office" ]]; then
+        return 0
+    fi
+    if command -v flatpak >/dev/null 2>&1 && flatpak info com.wps.Office >/dev/null 2>&1; then
+        return 0
+    fi
+    return 1
+}
+
+reset_office_conf_english() {
+    local conf_file="$1"
+    if [[ -f "${conf_file}.backup.fa_IR" ]]; then
+        if ! grep -q "languages=fa_IR" "${conf_file}.backup.fa_IR" 2>/dev/null; then
+            mv "${conf_file}.backup.fa_IR" "${conf_file}"
+            echo "  [-] Restored ${conf_file}"
+        else
+            rm -f "${conf_file}.backup.fa_IR"
+        fi
+    fi
+    if [[ -f "${conf_file}" ]]; then
+        if command -v python3 >/dev/null 2>&1; then
+            python3 - "${conf_file}" <<'PY'
+import sys, re
+from pathlib import Path
+
+p = Path(sys.argv[1])
+text = p.read_text(encoding="utf-8", errors="ignore")
+text = re.sub(r"^languages=fa_IR\s*$", "languages=en_US", text, flags=re.MULTILINE)
+text = re.sub(r"^common\\DefaultLanguage=1065\s*$", r"common\\DefaultLanguage=1033", text, flags=re.MULTILINE)
+text = re.sub(r"^common\\Local\\UILanguage=1065\s*$", r"common\\Local\\UILanguage=1033", text, flags=re.MULTILINE)
+text = re.sub(r"^common\\onlineLangPath=klangfair_[^\r\n]*\r?\n?", "", text, flags=re.MULTILINE)
+p.write_text(text, encoding="utf-8")
+PY
+        else
+            sed -i \
+                -e 's/^languages=fa_IR$/languages=en_US/' \
+                -e 's/^common\\DefaultLanguage=1065$/common\\DefaultLanguage=1033/' \
+                -e 's/^common\\Local\\UILanguage=1065$/common\\Local\\UILanguage=1033/' \
+                -e '/^common\\onlineLangPath=klangfair_/d' \
+                "${conf_file}"
+        fi
+        echo "  [-] Reset Office.conf to English (en_US)   -> ${conf_file}"
+    fi
+}
+
+do_uninstall() {
+    echo "Uninstalling WPS Office Persian (fa_IR) files and resetting to English..."
+    local user_paths=(
+        "${HOME}/.local/share/Kingsoft/office6"
+        "${HOME}/.var/app/com.wps.Office/data/Kingsoft/office6"
+        "${HOME}/snap/wps-office/current/.local/share/Kingsoft/office6"
+    )
+    for base in "${user_paths[@]}"; do
+        for sub in "dicts/fa_IR" "dicts/spellcheck/fa_IR" "mui/fa_IR" "mui/lang_list" "templates/wps/fa_IR"; do
+            if [[ -d "${base}/${sub}" ]]; then
+                rm -rf "${base}/${sub}"
+                echo "  [-] Removed ${base}/${sub}"
+            fi
+        done
+        if [[ -d "${base}/addons" ]]; then
+            find "${base}/addons" -type d -path "*/mui/fa_IR" -exec rm -rf {} + 2>/dev/null || true
+            echo "  [-] Cleaned Persian addon translations in ${base}/addons"
+        fi
+    done
+
+    if [[ "${USER_ONLY}" -eq 0 ]]; then
+        for sys_office6 in "/opt/kingsoft/wps-office/office6" "/usr/lib/office6"; do
+            if [[ -d "${sys_office6}" ]]; then
+                for sub in "dicts/fa_IR" "dicts/spellcheck/fa_IR" "mui/fa_IR"; do
+                    if [[ -d "${sys_office6}/${sub}" ]]; then
+                        run_root rm -rf "${sys_office6}/${sub}"
+                        echo "  [-] Removed ${sys_office6}/${sub}"
+                    fi
+                done
+                if [[ -d "${sys_office6}/addons" ]]; then
+                    run_root find "${sys_office6}/addons" -type d -path "*/mui/fa_IR" -exec rm -rf {} + 2>/dev/null || true
+                fi
+                for f in "lang_list_community.json" "lang_list.json"; do
+                    if [[ -f "${sys_office6}/mui/lang_list/${f}.backup.fa_IR" ]]; then
+                        run_root mv "${sys_office6}/mui/lang_list/${f}.backup.fa_IR" "${sys_office6}/mui/lang_list/${f}"
+                        echo "  [-] Restored ${sys_office6}/mui/lang_list/${f}"
+                    fi
+                done
+            fi
+        done
+    fi
+
+    for kbase in "${HOME}/.local/share/Kingsoft" "${HOME}/.var/app/com.wps.Office/data/Kingsoft"; do
+        for product in wps_intl wps; do
+            local pool_dir="${kbase}/${product}/addons/pool/linux-x64/klangfair_1.0.0"
+            if [[ -d "${pool_dir}" ]]; then
+                rm -rf "${pool_dir}"
+                echo "  [-] Removed ${pool_dir}"
+            fi
+        done
+        if [[ -d "${kbase}/addons/pool/linux-x64/klangfair_1.0.0" ]]; then
+            rm -rf "${kbase}/addons/pool/linux-x64/klangfair_1.0.0"
+            echo "  [-] Removed ${kbase}/addons/pool/linux-x64/klangfair_1.0.0"
+        fi
+    done
+
+    for conf_file in \
+        "${HOME}/.config/Kingsoft/Office.conf" \
+        "${HOME}/.var/app/com.wps.Office/config/Kingsoft/Office.conf"; do
+        reset_office_conf_english "${conf_file}"
+    done
+    echo "Done! WPS Office is restored to English (en_US). Restart WPS Office for changes to take effect."
+}
+
+if [[ "${UNINSTALL}" -eq 1 ]]; then
+    do_uninstall
+    exit 0
+fi
+
+resolve_payload_paths
+
+if [[ ! -f "${DICT_SRC}/main.aff" || ! -f "${DICT_SRC}/main.dic" ]]; then
+    echo "Error: Persian dictionary source not found at ${DICT_SRC}" >&2
+    exit 1
+fi
+if [[ "${MODE}" == "full" && ! -f "${MUI_SRC_V11}/lang.conf" ]]; then
+    echo "Error: Persian MUI source not found at ${MUI_SRC_V11}" >&2
+    exit 1
+fi
+
+echo "=== Installing WPS Office Persian (fa_IR) Pack [mode: ${MODE}] ==="
+
+# 1. User-level profile install (WPS 11 default, or WPS 12 if system WPS 12 is present)
+USER_MUI_SRC="${MUI_SRC_V11}"
+if [[ -f "/opt/kingsoft/wps-office/office6/mui/en_US/kdesign.qm" && -d "${MUI_SRC_V12}" ]]; then
+    USER_MUI_SRC="${MUI_SRC_V12}"
+fi
+USER_OFFICE6="${HOME}/.local/share/Kingsoft/office6"
+echo "-> User profile (${USER_OFFICE6}):"
+install_dict_to_dir "${USER_OFFICE6}/dicts" 0
+install_dict_to_dir "${USER_OFFICE6}/dicts/spellcheck" 0
+if [[ "${MODE}" == "full" ]]; then
+    install_mui_to_dir "${USER_MUI_SRC}" "${USER_OFFICE6}/mui" 0
+    install_online_lang_pool "${HOME}/.local/share/Kingsoft"
+fi
+
+# Flatpak WPS Office if installed (Flathub com.wps.Office uses WPS 12 compressed .qm format)
+if has_flatpak_wps; then
+    FP_MUI_SRC="${MUI_SRC_V12}"
+    [[ -d "${FP_MUI_SRC}" ]] || FP_MUI_SRC="${MUI_SRC_V11}"
+    FP_OFFICE6="${HOME}/.var/app/com.wps.Office/data/Kingsoft/office6"
+    echo "-> Flatpak WPS Office (${FP_OFFICE6}):"
+    install_dict_to_dir "${FP_OFFICE6}/dicts" 0
+    install_dict_to_dir "${FP_OFFICE6}/dicts/spellcheck" 0
+    if [[ "${MODE}" == "full" ]]; then
+        install_mui_to_dir "${FP_MUI_SRC}" "${FP_OFFICE6}/mui" 0
+        install_online_lang_pool "${HOME}/.var/app/com.wps.Office/data/Kingsoft"
+        mkdir -p "${FP_OFFICE6}/mui/lang_list"
+        cp "${LANG_LIST_V12}" "${FP_OFFICE6}/mui/lang_list/lang_list.json"
+        echo "  [+] Installed Flatpak language list        -> ${FP_OFFICE6}/mui/lang_list/lang_list.json"
+    fi
+fi
+
+# Snap WPS Office if installed
+if [[ -d "${HOME}/snap/wps-office/current" ]]; then
+    SNAP_OFFICE6="${HOME}/snap/wps-office/current/.local/share/Kingsoft/office6"
+    echo "-> Snap WPS Office (${SNAP_OFFICE6}):"
+    install_dict_to_dir "${SNAP_OFFICE6}/dicts" 0
+    install_dict_to_dir "${SNAP_OFFICE6}/dicts/spellcheck" 0
+    if [[ "${MODE}" == "full" ]]; then
+        install_mui_to_dir "${USER_MUI_SRC}" "${SNAP_OFFICE6}/mui" 0
+    fi
+fi
+
+# 2. System-wide WPS install (required for WPS Office 12 Linux & WPS 11 language selector)
+if [[ "${USER_ONLY}" -eq 0 ]]; then
+    FOUND_SYS=0
+    for sys_office6 in "/opt/kingsoft/wps-office/office6" "/usr/lib/office6"; do
+        if [[ -d "${sys_office6}" ]]; then
+            FOUND_SYS=1
+            SYS_MUI_SRC="$(pick_mui_src_for_office6 "${sys_office6}")"
+            echo "-> System WPS installation (${sys_office6}):"
+            install_dict_to_dir "${sys_office6}/dicts/spellcheck" 1
+            install_dict_to_dir "${sys_office6}/dicts" 1
+            if [[ "${MODE}" == "full" ]]; then
+                install_mui_to_dir "${SYS_MUI_SRC}" "${sys_office6}/mui" 1
+                install_system_addons "${sys_office6}"
+                patch_lang_lists_system "${sys_office6}"
+            fi
+        fi
+    done
+    if [[ "${FOUND_SYS}" -eq 0 ]]; then
+        echo "  [i] No system WPS directory found under /opt/kingsoft/wps-office or /usr/lib/office6 (installed to user/Flatpak profile)."
+    fi
+fi
+
+if [[ "${SET_UI_PERSIAN}" -eq 1 && "${MODE}" == "full" ]]; then
+    configure_office_conf_persian "${HOME}/.config/Kingsoft/Office.conf"
+    if has_flatpak_wps; then
+        configure_office_conf_persian "${HOME}/.var/app/com.wps.Office/config/Kingsoft/Office.conf"
+    fi
+fi
+
+echo ""
+echo "Installation complete!"
+echo "Next steps:"
+echo "  1. Close all WPS Office windows completely and reopen WPS Writer."
+echo "  2. To enable Persian spellcheck: Review -> Spell Check -> Set Language -> فارسی (ایران) / Persian (Iran)."
+if [[ "${MODE}" == "full" && "${SET_UI_PERSIAN}" -eq 0 ]]; then
+    echo "  3. To switch UI to Persian on WPS 12 / Flathub: re-run with --set-ui-persian (or use the switcher icon on WPS 11)."
+fi

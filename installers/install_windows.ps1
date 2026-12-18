@@ -1,0 +1,253 @@
+<#
+.SYNOPSIS
+    Windows installer for WPS Office Persian (fa_IR) Spellcheck & MUI pack.
+.DESCRIPTION
+    Works in 3 ways:
+      1. One-line remote install (no git clone needed, downloads ~2.8 MB zip + SHA-256 verify):
+           irm https://raw.githubusercontent.com/rozbh/wps-office-persian/main/installers/install_windows.ps1 | iex
+      2. From an extracted wps-persian-full-pack.zip (double-click install_windows.bat).
+      3. From a cloned repository (.\installers\install_windows.ps1).
+.PARAMETER DictOnly
+    Install only the Persian spellcheck dictionary (or set $env:WPS_DICT_ONLY = "1" when using irm | iex).
+.PARAMETER Uninstall
+    Remove installed Persian fa_IR files and restore backed-up language lists (or set $env:WPS_UNINSTALL = "1").
+#>
+
+[CmdletBinding()]
+param(
+    [switch]$DictOnly,
+    [switch]$Uninstall
+)
+
+$ErrorActionPreference = "Stop"
+
+if ($env:WPS_DICT_ONLY -eq "1")  { $DictOnly  = $true }
+if ($env:WPS_UNINSTALL -eq "1")  { $Uninstall = $true }
+
+$RawBase  = if ($env:WPS_PERSIAN_BASE_URL) { $env:WPS_PERSIAN_BASE_URL } else { "https://raw.githubusercontent.com/rozbh/wps-office-persian/main/Build/Persian" }
+$PackName = "wps-persian-full-pack.zip"
+$TmpWork  = $null
+
+$ScriptPath = $MyInvocation.MyCommand.Path
+$ScriptDir  = if ($ScriptPath) { Split-Path -Parent $ScriptPath } else { $null }
+$RepoRoot   = if ($ScriptDir)  { Split-Path -Parent $ScriptDir }  else { $null }
+
+function Resolve-PayloadPaths {
+    # Mode 1: Cloned repo
+    if ($RepoRoot -and (Test-Path (Join-Path $RepoRoot "Build\DICTS\dicts\fa_IR\main.aff"))) {
+        return @{
+            DictSrc      = Join-Path $RepoRoot "Build\DICTS\dicts\fa_IR"
+            MuiSrcV11    = Join-Path $RepoRoot "Build\MUI\mui\fa_IR"
+            MuiSrcV12    = Join-Path $RepoRoot "Build\MUI\mui-wps12\fa_IR"
+            AddonsSrcV12 = Join-Path $RepoRoot "Build\MUI\mui-wps12\addons"
+        }
+    }
+
+    # Mode 2: Extracted standalone wps-persian-full-pack.zip
+    foreach ($candidate in @($ScriptDir, $RepoRoot)) {
+        if ($candidate -and (Test-Path (Join-Path $candidate "dicts\fa_IR\main.aff"))) {
+            return @{
+                DictSrc      = Join-Path $candidate "dicts\fa_IR"
+                MuiSrcV11    = Join-Path $candidate "mui\fa_IR"
+                MuiSrcV12    = Join-Path $candidate "mui-wps12\fa_IR"
+                AddonsSrcV12 = Join-Path $candidate "mui-wps12\addons"
+            }
+        }
+    }
+
+    # Mode 3: One-line remote install (irm | iex)
+    $script:TmpWork = Join-Path ([System.IO.Path]::GetTempPath()) ("wps-persian-" + [System.Guid]::NewGuid().ToString("N"))
+    New-Item -ItemType Directory -Path $script:TmpWork -Force | Out-Null
+    $zipPath = Join-Path $script:TmpWork $PackName
+    $sumPath = Join-Path $script:TmpWork "SHA256SUMS.txt"
+
+    Write-Host "Downloading Persian WPS pack ($PackName)..." -ForegroundColor Cyan
+    Invoke-WebRequest -Uri "$RawBase/$PackName" -OutFile $zipPath -UseBasicParsing
+
+    try {
+        Invoke-WebRequest -Uri "$RawBase/SHA256SUMS.txt" -OutFile $sumPath -UseBasicParsing
+        $expected = (Get-Content $sumPath | Where-Object { $_ -match "\s+$([regex]::Escape($PackName))$" } | Select-Object -First 1)
+        if ($expected) {
+            $expectedHash = ($expected -split "\s+")[0].ToLowerInvariant()
+            $actualHash   = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($expectedHash -ne $actualHash) {
+                throw "SHA-256 verification failed for $PackName!"
+            }
+            Write-Host "  [+] SHA-256 verified ($($actualHash.Substring(0,12))...)" -ForegroundColor Green
+        }
+    } catch {
+        if ($_.Exception.Message -like "*SHA-256*") { throw }
+    }
+
+    $extractDir = Join-Path $script:TmpWork "pack"
+    Expand-Archive -Path $zipPath -DestinationPath $extractDir -Force
+    return @{
+        DictSrc      = Join-Path $extractDir "dicts\fa_IR"
+        MuiSrcV11    = Join-Path $extractDir "mui\fa_IR"
+        MuiSrcV12    = Join-Path $extractDir "mui-wps12\fa_IR"
+        AddonsSrcV12 = Join-Path $extractDir "mui-wps12\addons"
+    }
+}
+
+function Get-WpsOffice6Paths {
+    $found = New-Object System.Collections.Generic.List[string]
+
+    $localWps = Join-Path $env:LOCALAPPDATA "Kingsoft\WPS Office"
+    if (Test-Path $localWps) {
+        Get-ChildItem -Path $localWps -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+            $o6 = Join-Path $_.FullName "office6"
+            if (Test-Path $o6) { $found.Add($o6) }
+        }
+    }
+
+    foreach ($pf in @(${env:ProgramFiles(x86)}, $env:ProgramFiles)) {
+        if ($pf) {
+            $pfWps = Join-Path $pf "Kingsoft\WPS Office"
+            if (Test-Path $pfWps) {
+                Get-ChildItem -Path $pfWps -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+                    $o6 = Join-Path $_.FullName "office6"
+                    if (Test-Path $o6) { $found.Add($o6) }
+                }
+            }
+        }
+    }
+
+    $roamingO6 = Join-Path $env:APPDATA "Kingsoft\office6"
+    if (-not (Test-Path $roamingO6)) {
+        New-Item -ItemType Directory -Path $roamingO6 -Force | Out-Null
+    }
+    $found.Add($roamingO6)
+
+    return ($found | Select-Object -Unique)
+}
+
+function Copy-FolderClean([string]$Src, [string]$Dst) {
+    if (Test-Path $Dst) {
+        Remove-Item -Path $Dst -Recurse -Force
+    }
+    $parent = Split-Path -Parent $Dst
+    if (-not (Test-Path $parent)) {
+        New-Item -ItemType Directory -Path $parent -Force | Out-Null
+    }
+    Copy-Item -Path $Src -Destination $Dst -Recurse -Force
+}
+
+function Add-FaToLangListJson([string]$JsonPath) {
+    if (-not (Test-Path $JsonPath)) { return }
+    $backup = "$JsonPath.backup.fa_IR"
+    if (-not (Test-Path $backup)) {
+        Copy-Item -Path $JsonPath -Destination $backup -Force
+    }
+    try {
+        $raw = Get-Content -Path $JsonPath -Raw -Encoding UTF8
+        $items = $raw | ConvertFrom-Json
+        if ($items -is [System.Array] -and -not ($items | Where-Object { $_.locale -eq "fa_IR" })) {
+            $newEntry = [PSCustomObject]@{
+                locale       = "fa_IR"
+                display_name = "فارسی (ایران)"
+                plugin_name  = "klangfair"
+            }
+            $updated = @($items) + $newEntry
+            $updated | ConvertTo-Json -Depth 10 | Set-Content -Path $JsonPath -Encoding UTF8
+            Write-Host "  [+] Added fa_IR entry -> $JsonPath" -ForegroundColor Green
+        }
+    } catch {
+        Write-Warning "Could not merge $JsonPath automatically: $_"
+    }
+}
+
+try {
+    $office6List = Get-WpsOffice6Paths
+
+    if ($Uninstall) {
+        Write-Host "=== Uninstalling WPS Office Persian (fa_IR) Pack ===" -ForegroundColor Cyan
+        foreach ($o6 in $office6List) {
+            foreach ($rel in @("dicts\spellcheck\fa_IR", "dicts\fa_IR", "mui\fa_IR")) {
+                $target = Join-Path $o6 $rel
+                if (Test-Path $target) {
+                    Remove-Item -Path $target -Recurse -Force
+                    Write-Host "  [-] Removed $target" -ForegroundColor Yellow
+                }
+            }
+            $addonsDir = Join-Path $o6 "addons"
+            if (Test-Path $addonsDir) {
+                Get-ChildItem -Path $addonsDir -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+                    $faAddon = Join-Path $_.FullName "mui\fa_IR"
+                    if (Test-Path $faAddon) {
+                        Remove-Item -Path $faAddon -Recurse -Force
+                    }
+                }
+            }
+            foreach ($ll in @("mui\lang_list\lang_list.json", "mui\lang_list\lang_list_community.json")) {
+                $orig = Join-Path $o6 $ll
+                $bak  = "$orig.backup.fa_IR"
+                if (Test-Path $bak) {
+                    Move-Item -Path $bak -Destination $orig -Force
+                    Write-Host "  [-] Restored $orig" -ForegroundColor Yellow
+                }
+            }
+        }
+        Write-Host "Uninstall complete. Please restart WPS Office." -ForegroundColor Green
+        exit 0
+    }
+
+    $paths        = Resolve-PayloadPaths
+    $DictSrc      = $paths.DictSrc
+    $MuiSrcV11    = $paths.MuiSrcV11
+    $MuiSrcV12    = $paths.MuiSrcV12
+    $AddonsSrcV12 = $paths.AddonsSrcV12
+
+    if (-not (Test-Path (Join-Path $DictSrc "main.aff"))) {
+        throw "Persian dictionary not found at $DictSrc"
+    }
+    if (-not $DictOnly -and -not (Test-Path (Join-Path $MuiSrcV11 "lang.conf"))) {
+        throw "Persian MUI pack not found at $MuiSrcV11"
+    }
+
+    Write-Host "=== Installing WPS Office Persian (fa_IR) Pack ===" -ForegroundColor Cyan
+    foreach ($o6 in $office6List) {
+        Write-Host "-> Target: $o6" -ForegroundColor White
+        try {
+            Copy-FolderClean $DictSrc (Join-Path $o6 "dicts\spellcheck\fa_IR")
+            Write-Host "  [+] Installed spellcheck -> $o6\dicts\spellcheck\fa_IR" -ForegroundColor Green
+            Copy-FolderClean $DictSrc (Join-Path $o6 "dicts\fa_IR")
+
+            if (-not $DictOnly) {
+                $useV12 = (Test-Path $MuiSrcV12) -and (
+                    (Test-Path (Join-Path $o6 "mui\en_US\kdesign.qm")) -or
+                    (Test-Path (Join-Path $o6 "mui\lang_list\lang_list.json")) -or
+                    ($o6 -match "\\12\.")
+                )
+                $muiPick = if ($useV12) { $MuiSrcV12 } else { $MuiSrcV11 }
+                Copy-FolderClean $muiPick (Join-Path $o6 "mui\fa_IR")
+                Write-Host "  [+] Installed Persian MUI -> $o6\mui\fa_IR" -ForegroundColor Green
+                if ($useV12 -and $AddonsSrcV12 -and (Test-Path $AddonsSrcV12) -and (Test-Path (Join-Path $o6 "addons"))) {
+                    Get-ChildItem -Path $AddonsSrcV12 -Directory | ForEach-Object {
+                        $addonDst = Join-Path $o6 ("addons\" + $_.Name + "\mui\fa_IR")
+                        $addonSrc = Join-Path $_.FullName "mui\fa_IR"
+                        if ((Test-Path (Split-Path -Parent $addonDst)) -and (Test-Path $addonSrc)) {
+                            Copy-FolderClean $addonSrc $addonDst
+                        }
+                    }
+                    Write-Host "  [+] Installed Main Page Persian addons -> $o6\addons\*\mui\fa_IR" -ForegroundColor Green
+                }
+                Add-FaToLangListJson (Join-Path $o6 "mui\lang_list\lang_list.json")
+            }
+        } catch {
+            Write-Warning "Skipped $o6 (may require Administrator privileges): $_"
+        }
+    }
+
+    Write-Host ""
+    Write-Host "Installation complete!" -ForegroundColor Green
+    Write-Host "Next steps:"
+    Write-Host "  1. Close WPS Office completely (including system tray icon) and reopen WPS Writer."
+    Write-Host "  2. Enable Persian spellcheck: Review -> Spell Check -> Set Language -> فارسی (ایران) / Persian (Iran)."
+    if (-not $DictOnly) {
+        Write-Host "  3. Switch UI language: Global Settings -> Switch Language -> فارسی (ایران) -> Restart WPS."
+    }
+} finally {
+    if ($TmpWork -and (Test-Path $TmpWork)) {
+        Remove-Item -Path $TmpWork -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
