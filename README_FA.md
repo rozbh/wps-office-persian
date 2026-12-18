@@ -1,6 +1,10 @@
+<div dir="rtl">
+
 # پشتیبانی کامل زبان فارسی (`fa_IR`) و بررسی املا در WPS Office (لینوکس، ویندوز و مک)
 
-این مخزن (بر پایهٔ `wps-office-all-mui-win-language`) پشتیبانی کامل **زبان فارسی (`fa_IR`)** و **بررسی املا (Spell Check)** را برای **WPS Office** در همه پلتفرم‌ها (**لینوکس WPS 11 و WPS 12، ویندوز و macOS**) فراهم می‌کند.
+**[English README](README.md)** · **فارسی**
+
+این مخزن (بر پایهٔ `wps-office-all-mui-win-language`) پشتیبانی کامل **زبان فارسی (`fa_IR`)**، **راست‌به‌چپ (RTL)** و **غلط‌گیر املایی فارسی (Spell Check)** را برای **WPS Office** در همه پلتفرم‌ها (**لینوکس WPS 11 و WPS 12، Flathub Flatpak، Snap، ویندوز و macOS**) فراهم می‌کند.
 
 ---
 
@@ -8,99 +12,193 @@
 
 1. **واژه‌نامه بررسی املا فارسی (`Build/DICTS/dicts/fa_IR`)**
    - استخراج و تبدیل‌شده از زیرماژول مخزن [wachin/wps-office-12-language-packs](https://github.com/wachin/wps-office-12-language-packs) (`libreoffice-dictionaries-collection/dicts/dict-fa`، مبتنی بر پروژه متن‌باز **Lilak** با مجوز Apache-2.0).
-   - دارای کدگذاری استاندارد **`SET UTF-8`** و **۱۰۴٬۰۲۴ ریشه واژگانی** همراه با قواعد صرفی زبان فارسی و پشتیبانی از نیم‌فاصله (ZWNJ).
-   - قابل بازتولید در هر زمان با دستور:
-     ```bash
-     python3 tools/extract_fa_dict.py
-     ```
-
-2. **بسته رابط کاربری و بومی‌سازی فارسی (`Build/MUI/mui/fa_IR`)**
-   - `lang.conf` و نماد پرچم `fa_IR.png` با کد زبان `fa_IR` و LCID ویندوز/WPS برابر **`1065`**.
-   - قالب پیش‌فرض راست‌به‌چپ (`templates/Normal.dotm`) با اندازه کاغذ **A4** و تنظیم `<w:bidi/>` و `w:bidi="fa-IR"` برای تشخیص خودکار املای فارسی.
-   - تنظیمات `l10n/` سازگار با فارسی (واحد اندازه‌گیری سانتی‌متر `cm` و گیومه فارسی `«»`).
-   - بیش از **۱۶٬۳۰۰ رشته رابط کاربری، پنجره‌های اعلان (Popup) و توضیحات دکمه‌ها (Tooltips) ترجمه‌شده به فارسی** در WPS 11 (۱۶ ماژول `.qm`) و WPS 12 (۲۳ ماژول اصلی + ۶۵ افزونه شامل صفحه اصلی، Writer، Sheets، Presentation و PDF) هماهنگ با اصطلاحات فارسی LibreOffice و Microsoft Office. رشته‌های ترجمه‌نشده به‌صورت خودکار به انگلیسی سالم (`en_US`) بازگشت می‌یابند.
-
+   - دارای کدگذاری استاندارد `SET UTF-8` و **۱۰۴٬۰۲۴ ریشه واژگانی** همراه با قواعد صرفی زبان فارسی و پشتیبانی از نیم‌فاصله (ZWNJ).
+2. **بسته رابط کاربری و بومی‌سازی فارسی (`Build/MUI/mui/fa_IR` و `Build/MUI/mui-wps12/`)**
+   - `lang.conf` و نماد پرچم با کد زبان `fa_IR` و LCID برابر **`1065`**.
+   - قالب پیش‌فرض راست‌به‌چپ (`templates/Normal.dotm`) با اندازه کاغذ **A4**، جهت RTL و زبان `fa-IR` برای تشخیص خودکار املای فارسی.
+   - تنظیمات `l10n/` سازگار با فارسی (واحد اندازه‌گیری سانتی‌متر `cm` و گیومه فارسی `«»`) و اصلاح فونت فارسی در لینوکس برای جلوگیری از به‌هم‌ریختگی نقطه‌های فونت‌های متغیر `Noto Arabic`.
+   - بیش از **۱۶٬۵۰۰ رشته رابط کاربری، پنجره‌های اعلان (Popup)، نوار شناور هوش مصنوعی و توضیحات دکمه‌ها (Tooltips)** ترجمه‌شده به فارسی در WPS 11 (۱۶ ماژول `.qm`) و WPS 12 (۲۳ ماژول اصلی + ۶۵ افزونه شامل صفحه اصلی، Writer، Sheets، Presentation و PDF) هماهنگ با اصطلاحات فارسی LibreOffice و Microsoft Office.
 3. **اصلاح انتخاب‌گر زبان (`Fix-language-selector/`)**
-   - `lang_list_community.json` برای **WPS Office 11** (شامل ورودی فارسی `fa_IR`).
-   - `lang_list_wps12.json` برای **WPS Office 12** (شامل `fa_IR` / `klangfair`).
-   - `Office.conf.fa_IR` نمونه پیکربندی برای **WPS Office 12 لینوکس** (`languages=fa_IR`, `DefaultLanguage=1065`, `UILanguage=1065`).
-
+   - `lang_list_community.json` برای **WPS Office 11**، `lang_list_wps12.json` برای **WPS Office 12** و نمونه پیکربندی `Office.conf.fa_IR`.
 4. **بسته‌های مستقل فارسی (`Build/Persian/`)**
-   - `wps-persian-dict-fa_IR.zip` / `.tar.xz` (فقط بررسی املا)
-   - `wps-persian-mui-fa_IR.zip` / `.tar.xz` (فقط بسته زبان MUI)
-   - `wps-persian-full-pack.zip` / `.tar.xz` (بسته کامل فارسی + تنظیمات انتخاب‌گر زبان)
-   - `SHA256SUMS.txt` (کدهای صحت‌سنجی SHA-256)
+   - [`wps-persian-full-pack.zip`](Build/Persian/wps-persian-full-pack.zip) · [`.tar.xz`](Build/Persian/wps-persian-full-pack.tar.xz) (بسته کامل فارسی + نصب‌کننده‌ها)
+   - [`wps-persian-dict-fa_IR.zip`](Build/Persian/wps-persian-dict-fa_IR.zip) · [`.tar.xz`](Build/Persian/wps-persian-dict-fa_IR.tar.xz) (فقط بررسی املا)
+   - [`wps-persian-mui-wps12-fa_IR.zip`](Build/Persian/wps-persian-mui-wps12-fa_IR.zip) · [`.tar.xz`](Build/Persian/wps-persian-mui-wps12-fa_IR.tar.xz) (بسته زبان WPS 12)
+   - [`wps-persian-mui-fa_IR.zip`](Build/Persian/wps-persian-mui-fa_IR.zip) · [`.tar.xz`](Build/Persian/wps-persian-mui-fa_IR.tar.xz) (بسته زبان WPS 11)
+   - [`SHA256SUMS.txt`](Build/Persian/SHA256SUMS.txt) (کدهای صحت‌سنجی SHA-256)
 
 ---
 
-## نصب سریع تک‌خطی در همه پلتفرم‌ها (بدون نیاز به دانلود کل مخزن)
+## نصب سریع تک‌خطی در همه پلتفرم‌ها
 
-### ۱) لینوکس (WPS Office 11، WPS Office 12، Flathub Flatpak و Snap)
+> **پیش‌نیاز:** ابتدا WPS Office را حداقل یک‌بار باز کرده و به‌طور کامل ببندید تا پوشه‌های تنظیمات ایجاد شوند. نصب‌کننده فقط بسته ۲ مگابایتی فارسی را دانلود، کد SHA-256 آن را بررسی و نصب می‌کند (نیازی به `git clone` نیست).
 
-ابتدا WPS Office را حداقل یک‌بار باز و بسته کنید تا پوشه‌های تنظیمات ایجاد شوند، سپس فقط این یک دستور را در ترمینال اجرا کنید (بسته ۲ مگابایتی فارسی را دانلود، SHA-256 آن را بررسی و نصب می‌کند):
+### ۱) لینوکس (WPS 11، WPS 12، Flathub Flatpak و Snap)
+
+**نصب کامل** (بررسی املا + بسته زبان فارسی WPS 11/12 + فعال‌سازی رابط فارسی در `Office.conf`):
+
+</div>
+
+<div dir="ltr">
 
 ```bash
-# نصب کامل (بررسی املا + بسته زبان فارسی WPS 11/12 + فعال‌سازی رابط فارسی در Office.conf):
 curl -fsSL https://raw.githubusercontent.com/rozbh/wps-office-persian/main/installers/install_linux.sh | bash -s -- --set-ui-persian
+```
 
-# نصب برای نسخه Flathub / بدون نیاز به sudo:
+</div>
+
+<div dir="rtl">
+
+**نصب برای نسخه Flathub / کاربری (بدون نیاز به `sudo`):**
+
+</div>
+
+<div dir="ltr">
+
+```bash
 curl -fsSL https://raw.githubusercontent.com/rozbh/wps-office-persian/main/installers/install_linux.sh | bash -s -- --user-only --set-ui-persian
+```
 
-# فقط نصب بررسی املا فارسی (حفظ رابط کاربری انگلیسی):
+</div>
+
+<div dir="rtl">
+
+**فقط نصب بررسی املا فارسی (حفظ رابط کاربری انگلیسی):**
+
+</div>
+
+<div dir="ltr">
+
+```bash
 curl -fsSL https://raw.githubusercontent.com/rozbh/wps-office-persian/main/installers/install_linux.sh | bash -s -- --dict-only
+```
 
-# حذف نصب و بازگردانی فایل‌های پشتیبان:
+</div>
+
+<div dir="rtl">
+
+**حذف کامل و بازگردانی WPS به انگلیسی:**
+
+</div>
+
+<div dir="ltr">
+
+```bash
 curl -fsSL https://raw.githubusercontent.com/rozbh/wps-office-persian/main/installers/install_linux.sh | bash -s -- --uninstall
 ```
 
-*(در حالت آفلاین: فایل `Build/Persian/wps-persian-full-pack.tar.xz` را استخراج کرده و `./install_linux.sh --set-ui-persian` را اجرا کنید.)*
+</div>
 
-> **نکته برای WPS Office 12 روی لینوکس:** اگر پس از نصب کامل، بررسی املا در یک سند جدید فعال نشد، از منوی **بازبینی (Review) ← بررسی املا (Spell Check) ← تنظیم زبان (Set Language)** گزینه **فارسی (ایران) / Persian (Iran)** را انتخاب کرده و روی **پیش‌فرض (Change Default)** کلیک کنید.
+<div dir="rtl">
+
+*(در حالت آفلاین: فایل [`wps-persian-full-pack.tar.xz`](Build/Persian/wps-persian-full-pack.tar.xz) را استخراج کرده و `./install_linux.sh --set-ui-persian` را اجرا کنید.)*
 
 ---
 
 ### ۲) ویندوز (Windows 10 / 11)
 
-- **روش تک‌خطی PowerShell (بدون نیاز به کلون):**
-  ```powershell
-  # نصب کامل (بررسی املا + بسته زبان فارسی WPS 11/12)
-  irm https://raw.githubusercontent.com/rozbh/wps-office-persian/main/installers/install_windows.ps1 | iex
+WPS Office را کامل ببندید (از جمله آیکون کنار ساعت) و دستور دلخواه را در **PowerShell** اجرا کنید:
 
-  # فقط نصب بررسی املا فارسی (رابط انگلیسی)
-  $env:WPS_DICT_ONLY="1"; irm https://raw.githubusercontent.com/rozbh/wps-office-persian/main/installers/install_windows.ps1 | iex
+**نصب کامل** (بررسی املا + بسته زبان فارسی WPS 11/12):
 
-  # حذف نصب
-  $env:WPS_UNINSTALL="1"; irm https://raw.githubusercontent.com/rozbh/wps-office-persian/main/installers/install_windows.ps1 | iex
-  ```
-- **روش گرافیکی آفلاین:** فایل `Build/Persian/wps-persian-full-pack.zip` را دانلود و استخراج کرده و روی **`install_windows.bat`** دوبار کلیک کنید.
+</div>
 
-اسکریپت به‌صورت خودکار مسیرهای `%LOCALAPPDATA%\Kingsoft\WPS Office\<version>\office6`، `%APPDATA%\Kingsoft\office6` و `Program Files` را شناسایی می‌کند.
+<div dir="ltr">
+
+```powershell
+irm https://raw.githubusercontent.com/rozbh/wps-office-persian/main/installers/install_windows.ps1 | iex
+```
+
+</div>
+
+<div dir="rtl">
+
+**فقط نصب بررسی املا فارسی (حفظ رابط انگلیسی):**
+
+</div>
+
+<div dir="ltr">
+
+```powershell
+$env:WPS_DICT_ONLY="1"; irm https://raw.githubusercontent.com/rozbh/wps-office-persian/main/installers/install_windows.ps1 | iex
+```
+
+</div>
+
+<div dir="rtl">
+
+**حذف نصب:**
+
+</div>
+
+<div dir="ltr">
+
+```powershell
+$env:WPS_UNINSTALL="1"; irm https://raw.githubusercontent.com/rozbh/wps-office-persian/main/installers/install_windows.ps1 | iex
+```
+
+</div>
+
+<div dir="rtl">
+
+*(روش گرافیکی آفلاین: فایل [`wps-persian-full-pack.zip`](Build/Persian/wps-persian-full-pack.zip) را استخراج کرده و روی **`install_windows.bat`** دوبار کلیک کنید. اسکریپت به‌صورت خودکار مسیرهای `%LOCALAPPDATA%\Kingsoft\WPS Office\<version>\office6`، `%APPDATA%\Kingsoft\office6` و `Program Files` را شناسایی می‌کند.)*
 
 ---
 
 ### ۳) مک (macOS)
 
+ابتدا WPS Office را کامل ببندید (`Cmd + Q`) و سپس دستور دلخواه را در Terminal اجرا کنید:
+
+**نصب کامل** (بررسی املا + بسته زبان فارسی):
+
+</div>
+
+<div dir="ltr">
+
 ```bash
-# نصب کامل تک‌خطی (بررسی املا + بسته زبان فارسی):
 curl -fsSL https://raw.githubusercontent.com/rozbh/wps-office-persian/main/installers/install_macos.sh | bash
+```
 
-# فقط نصب بررسی املا فارسی:
+</div>
+
+<div dir="rtl">
+
+**فقط نصب بررسی املا فارسی:**
+
+</div>
+
+<div dir="ltr">
+
+```bash
 curl -fsSL https://raw.githubusercontent.com/rozbh/wps-office-persian/main/installers/install_macos.sh | bash -s -- --dict-only
+```
 
-# حذف نصب:
+</div>
+
+<div dir="rtl">
+
+**حذف نصب:**
+
+</div>
+
+<div dir="ltr">
+
+```bash
 curl -fsSL https://raw.githubusercontent.com/rozbh/wps-office-persian/main/installers/install_macos.sh | bash -s -- --uninstall
 ```
 
-پس از نصب، برنامه WPS Office را به‌طور کامل ببندید (`Cmd + Q`) و دوباره باز کنید.
+</div>
+
+<div dir="rtl">
 
 ---
 
 ## فعال‌سازی بررسی املا فارسی درون WPS Writer
 
 1. WPS Office را به‌طور کامل ببندید و دوباره باز کنید.
-2. یک سند جدید ایجاد کنید و به زبانه **بازبینی (Review)** بروید.
-3. روی فلش کنار **بررسی املا (Spell Check ⌵)** کلیک کرده و **تنظیم زبان (Set Spell Check Language)** را بزنید.
-4. **فارسی (ایران)** (`Persian (Iran)`) را انتخاب کنید و در صورت تمایل **تنظیم به‌عنوان پیش‌فرض (Set As Default)** را بزنید.
+2. یک سند جدید ایجاد کنید و به زبانه **بازبینی (`Review`)** بروید.
+3. روی فلش کنار **بررسی املا (`Spell Check ⌵`)** کلیک کرده و **تنظیم زبان (`Set Spell Check Language`)** را بزنید.
+4. **فارسی (ایران)** (`Persian (Iran)`) را انتخاب کنید و در صورت تمایل **تنظیم به‌عنوان پیش‌فرض (`Set As Default`)** را بزنید.
 5. مطمئن شوید گزینه بررسی املا در نوار وضعیت پایین صفحه فعال (`Enabled`) باشد.
 
 ---
@@ -108,6 +206,7 @@ curl -fsSL https://raw.githubusercontent.com/rozbh/wps-office-persian/main/insta
 ## فونت‌های پیشنهادی فارسی
 
 برای نمایش و چاپ استاندارد متون فارسی در WPS Office، نصب فونت‌های زیر توصیه می‌شود:
+
 - **Vazirmatn** (وزیرمتن — آزاد و استاندارد برای نمایشگر و چاپ)
 - **B Nazanin / B Roya / B Titr** (برای سازگاری با اسناد اداری و دانشگاهی ایران)
 - **Tahoma** (پیش‌فرض سازگار در ویندوز و لینوکس)
@@ -116,29 +215,75 @@ curl -fsSL https://raw.githubusercontent.com/rozbh/wps-office-persian/main/insta
 
 ## مشارکت در تکمیل ترجمه فارسی رابط کاربری (`.ts` / `.qm`)
 
-ابزار پایتون بدون وابستگی `tools/qm_tool.py` در این مخزن قرار دارد (نیازی به نصب `lrelease` ندارد):
+ابزار پایتون بدون وابستگی [`tools/qm_tool.py`](tools/qm_tool.py) در این مخزن قرار دارد (نیازی به نصب `lrelease` ندارد):
+
+**۱) بازتولید واژه‌نامه فارسی از مخزن مرجع:**
+
+</div>
+
+<div dir="ltr">
 
 ```bash
-# ۱) استخراج همه فایل‌های .qm به .ts قابل ویرایش در Qt Linguist
+python3 tools/extract_fa_dict.py
+```
+
+</div>
+
+<div dir="rtl">
+
+**۲) استخراج فایل‌های `.qm` به `.ts` قابل ویرایش در Qt Linguist:**
+
+</div>
+
+<div dir="ltr">
+
+```bash
 python3 tools/qm_tool.py extract Build/MUI/mui/fa_IR src/mui-fa_IR/ts --language fa_IR
+```
 
-# ۲) یا افزودن ترجمه‌های جدید به src/mui-fa_IR/glossary_fa_IR.json و ساخت مجدد کل بسته MUI
-python3 tools/build_fa_mui.py --export-ts
+</div>
 
-# ۳) کامپایل فایل‌های ویرایش‌شده .ts به .qm
+<div dir="rtl">
+
+**۳) ساخت مجدد بسته فارسی WPS 12 از فایل واژه‌نامه [`src/mui-fa_IR/glossary_fa_IR.json`](src/mui-fa_IR/glossary_fa_IR.json):**
+
+</div>
+
+<div dir="ltr">
+
+```bash
+python3 tools/build_fa_mui.py \
+  --base-mui /path/to/office6/mui/en_US \
+  --rtl-template-mui /path/to/office6/mui/ar_SA \
+  --out-mui Build/MUI/mui-wps12/fa_IR \
+  --base-addons /path/to/office6/addons
+```
+
+</div>
+
+<div dir="rtl">
+
+**۴) کامپایل `.ts` به `.qm`، بررسی صحت باینری و بازسازی بسته‌های `Build/Persian/`:**
+
+</div>
+
+<div dir="ltr">
+
+```bash
 python3 tools/qm_tool.py compile src/mui-fa_IR/ts Build/MUI/mui/fa_IR
-
-# ۴) بررسی صحت باینری و آمار درصد ترجمه
-python3 tools/qm_tool.py verify Build/MUI/mui/fa_IR
-python3 tools/qm_tool.py stats Build/MUI/mui/fa_IR
-
-# ۵) بازسازی تمام بسته‌های فشرده فارسی در Build/Persian/
+python3 tools/qm_tool.py verify Build/MUI/mui-wps12/fa_IR
 python3 tools/package_persian.py
 ```
+
+</div>
+
+<div dir="rtl">
 
 ---
 
 ## منابع و مجوزها
 
 - **واژه‌نامه املایی فارسی (`fa_IR`):** پروژه [Lilak](https://github.com/b00f/lilak) (مجوز Apache 2.0)، استخراج‌شده از زیرماژول `libreoffice-dictionaries-collection` در [wachin/wps-office-12-language-packs](https://github.com/wachin/wps-office-12-language-packs).
-- **مخزن اصلی:** [wachin/wps-office-all-mui-win-language](https://github.com/wachin/wps-office-all-mui-win-language).
+- **مخازن پایه چندزبانه:** [wachin/wps-office-all-mui-win-language](https://github.com/wachin/wps-office-all-mui-win-language) و [wachin/wps-office-12-language-packs](https://github.com/wachin/wps-office-12-language-packs).
+
+</div>
