@@ -1244,6 +1244,24 @@
     "段落": "پاراگراف",
     "主题创建": "ایجاد بر اساس موضوع",
     "表格": "جدول",
-    "智能内容创建": "ایجاد هوشمند محتوا"
+    "智能内容创建": "ایجاد هوشمند محتوا",
+    "Restart": "راه‌اندازی مجدد",
+    "Switch": "تغییر",
+    "Switch App Language": "تغییر زبان برنامه",
+    "Display Language": "زبان نمایش",
+    "Diaplay Language": "زبان نمایش",
+    "follow system": "پیروی از زبان سیستم",
+    "Follow System": "پیروی از زبان سیستم",
+    "Download failed": "بارگیری ناموفق بود",
+    "Download failed.": "بارگیری ناموفق بود.",
+    "Downloading...": "در حال بارگیری...",
+    "Downloading": "در حال بارگیری",
+    "Language switch takes effect after restart. Please restart.": "تغییر زبان پس از راه‌اندازی مجدد اعمال می‌شود. لطفاً برنامه را مجدداً راه‌اندازی کنید.",
+    "WPS Office will restart to switch the app language. Make sure all your work is saved.": "برای تغییر زبان برنامه، WPS Office مجدداً راه‌اندازی می‌شود. لطفاً مطمئن شوید تمام کارهای خود را ذخیره کرده‌اید.",
+    "Restart WPS to switch the app language.": "برای تغییر زبان برنامه، WPS را مجدداً راه‌اندازی کنید.",
+    "After changing the language, WPS needs to be restarted to display.": "پس از تغییر زبان، برای نمایش زبان جدید باید WPS مجدداً راه‌اندازی شود.",
+    "Changing the language requires restarting WPS Office. Please ensure you have saved all your work.": "تغییر زبان نیازمند راه‌اندازی مجدد WPS Office است. لطفاً مطمئن شوید تمام کارهای خود را ذخیره کرده‌اید.",
+    "Set Now": "اعمال اکنون",
+    "Set now": "اعمال اکنون"
   }
 }

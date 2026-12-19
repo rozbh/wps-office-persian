@@ -90,6 +90,8 @@ resolve_payload_paths() {
         MUI_SRC="${REPO_ROOT}/Build/MUI/mui-wps12/fa_IR"
         [[ -d "${MUI_SRC}" ]] || MUI_SRC="${REPO_ROOT}/Build/MUI/mui/fa_IR"
         ADDONS_SRC="${REPO_ROOT}/Build/MUI/mui-wps12/addons"
+        LANG_LIST_V11="${REPO_ROOT}/Fix-language-selector/lang_list_community.json"
+        LANG_LIST_V12="${REPO_ROOT}/Fix-language-selector/lang_list_wps12.json"
         return 0
     fi
 
@@ -105,6 +107,8 @@ resolve_payload_paths() {
         MUI_SRC="${base}/mui-wps12/fa_IR"
         [[ -d "${MUI_SRC}" ]] || MUI_SRC="${base}/mui/fa_IR"
         ADDONS_SRC="${base}/mui-wps12/addons"
+        LANG_LIST_V11="${base}/lang_list/lang_list_community.json"
+        LANG_LIST_V12="${base}/lang_list/lang_list.json"
         return 0
     fi
 
@@ -140,6 +144,8 @@ resolve_payload_paths() {
     MUI_SRC="${TMP_WORK}/pack/mui-wps12/fa_IR"
     [[ -d "${MUI_SRC}" ]] || MUI_SRC="${TMP_WORK}/pack/mui/fa_IR"
     ADDONS_SRC="${TMP_WORK}/pack/mui-wps12/addons"
+    LANG_LIST_V11="${TMP_WORK}/pack/lang_list/lang_list_community.json"
+    LANG_LIST_V12="${TMP_WORK}/pack/lang_list/lang_list.json"
 }
 
 APP_CANDIDATES=(
@@ -153,6 +159,17 @@ USER_CANDIDATES=(
     "${HOME}/Library/Containers/com.kingsoft.wpsoffice.mac/Data/Library/Application Support/Kingsoft/office6"
     "${HOME}/Library/Application Support/Kingsoft/office6"
 )
+
+replace_file_atomic() {
+    local src="$1" dst="$2" need_sudo="$3"
+    local cmd_prefix=()
+    if [[ "${need_sudo}" -eq 1 ]]; then
+        cmd_prefix=(run_root)
+    fi
+    "${cmd_prefix[@]}" cp "${src}" "${dst}.fa_IR.tmp"
+    "${cmd_prefix[@]}" chmod 0644 "${dst}.fa_IR.tmp"
+    "${cmd_prefix[@]}" mv -f "${dst}.fa_IR.tmp" "${dst}"
+}
 
 install_into() {
     local base="$1"
@@ -183,6 +200,47 @@ install_into() {
                 fi
             done
         fi
+        local ll_dir="${base}/mui/lang_list"
+        if [[ -f "${ll_dir}/lang_list.json" && -f "${LANG_LIST_V12:-}" ]]; then
+            if [[ ! -f "${ll_dir}/lang_list.json.backup.fa_IR" ]]; then
+                "${cmd_prefix[@]}" cp "${ll_dir}/lang_list.json" "${ll_dir}/lang_list.json.backup.fa_IR"
+            fi
+            if command -v python3 >/dev/null 2>&1; then
+                local tmp_ll
+                tmp_ll="$(mktemp)"
+                python3 - "${ll_dir}/lang_list.json" "${LANG_LIST_V12}" "${tmp_ll}" <<'PY'
+import json, sys
+from pathlib import Path
+
+dst_p, src_p, out_p = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
+fa_entry = {"locale": "fa_IR", "display_name": "فارسی (ایران)", "plugin_name": ""}
+try:
+    cur = json.loads(dst_p.read_text(encoding="utf-8"))
+    if isinstance(cur, list):
+        filtered = [x for x in cur if not (isinstance(x, dict) and x.get("locale") == "fa_IR")]
+        idx = next((i + 1 for i, x in enumerate(filtered) if isinstance(x, dict) and x.get("locale") == "en_US"), 0)
+        filtered.insert(idx, fa_entry)
+        out_p.write_text(json.dumps(filtered, ensure_ascii=False, indent=4) + "\n", encoding="utf-8")
+    else:
+        out_p.write_bytes(src_p.read_bytes())
+except Exception:
+    out_p.write_bytes(src_p.read_bytes())
+PY
+                chmod 0644 "${tmp_ll}"
+                replace_file_atomic "${tmp_ll}" "${ll_dir}/lang_list.json" "${need_sudo}"
+                rm -f "${tmp_ll}"
+            else
+                replace_file_atomic "${LANG_LIST_V12}" "${ll_dir}/lang_list.json" "${need_sudo}"
+            fi
+            echo "  [+] Updated language selector    -> ${ll_dir}/lang_list.json"
+        fi
+        if [[ -f "${ll_dir}/lang_list_community.json" && -f "${LANG_LIST_V11:-}" ]]; then
+            if [[ ! -f "${ll_dir}/lang_list_community.json.backup.fa_IR" ]]; then
+                "${cmd_prefix[@]}" cp "${ll_dir}/lang_list_community.json" "${ll_dir}/lang_list_community.json.backup.fa_IR"
+            fi
+            replace_file_atomic "${LANG_LIST_V11}" "${ll_dir}/lang_list_community.json" "${need_sudo}"
+            echo "  [+] Updated language selector    -> ${ll_dir}/lang_list_community.json"
+        fi
     fi
 }
 
@@ -193,7 +251,7 @@ uninstall_from() {
     if [[ "${need_sudo}" -eq 1 ]]; then
         cmd_prefix=(run_root)
     fi
-    for sub in "dicts/spellcheck/fa_IR" "dicts/fa_IR" "mui/fa_IR"; do
+    for sub in "dicts/spellcheck/fa_IR" "dicts/fa_IR" "mui/fa_IR" "templates/wps/fa_IR"; do
         if [[ -d "${base}/${sub}" ]]; then
             "${cmd_prefix[@]}" rm -rf "${base:?}/${sub}"
             echo "  [-] Removed ${base}/${sub}"
@@ -202,6 +260,38 @@ uninstall_from() {
     if [[ -d "${base}/addons" ]]; then
         "${cmd_prefix[@]}" find "${base}/addons" -type d -path "*/mui/fa_IR" -exec rm -rf {} + 2>/dev/null || true
     fi
+    for f in "lang_list.json" "lang_list_community.json"; do
+        local ll_file="${base}/mui/lang_list/${f}"
+        local bak="${ll_file}.backup.fa_IR"
+        "${cmd_prefix[@]}" rm -f "${ll_file}.fa_IR.tmp"
+        if [[ -f "${bak}" ]]; then
+            if [[ ! -f "${ll_file}" ]] || grep -q '"fa_IR"' "${ll_file}" 2>/dev/null; then
+                "${cmd_prefix[@]}" mv -f "${bak}" "${ll_file}"
+                echo "  [-] Restored ${ll_file}"
+            else
+                "${cmd_prefix[@]}" rm -f "${bak}"
+            fi
+        elif [[ -f "${ll_file}" ]] && grep -q '"fa_IR"' "${ll_file}" 2>/dev/null && command -v python3 >/dev/null 2>&1; then
+            local tmp_clean
+            tmp_clean="$(mktemp)"
+            if python3 - "${ll_file}" "${tmp_clean}" <<'PY'
+import json, sys
+from pathlib import Path
+src, out = Path(sys.argv[1]), Path(sys.argv[2])
+data = json.loads(src.read_text(encoding="utf-8"))
+if isinstance(data, list):
+    cleaned = [x for x in data if not (isinstance(x, dict) and x.get("locale") == "fa_IR")]
+    out.write_text(json.dumps(cleaned, ensure_ascii=False, indent=4) + "\n", encoding="utf-8")
+else:
+    sys.exit(1)
+PY
+            then
+                replace_file_atomic "${tmp_clean}" "${ll_file}" "${need_sudo}"
+                echo "  [-] Removed fa_IR entry from ${ll_file}"
+            fi
+            rm -f "${tmp_clean}"
+        fi
+    done
 }
 
 if [[ "${UNINSTALL}" -eq 1 ]]; then
@@ -210,7 +300,30 @@ if [[ "${UNINSTALL}" -eq 1 ]]; then
         [[ -d "${p}" ]] && uninstall_from "${p}" 0
     done
     for p in "${APP_CANDIDATES[@]}"; do
-        [[ -d "${p}" ]] && uninstall_from "${p}" 1
+        if [[ -d "${p}" ]]; then
+            if [[ -w "${p}" ]]; then
+                uninstall_from "${p}" 0
+            elif [[ -d "${p}/mui/fa_IR" || -d "${p}/dicts/fa_IR" || -f "${p}/mui/lang_list/lang_list.json.backup.fa_IR" ]]; then
+                uninstall_from "${p}" 1
+            fi
+        fi
+    done
+    for conf_file in \
+        "${HOME}/Library/Containers/com.kingsoft.wpsoffice.mac/Data/.config/Kingsoft/Office.conf" \
+        "${HOME}/.config/Kingsoft/Office.conf"; do
+        if [[ -f "${conf_file}" ]] && command -v python3 >/dev/null 2>&1; then
+            python3 - "${conf_file}" <<'PY'
+import re, sys
+from pathlib import Path
+p = Path(sys.argv[1])
+t = p.read_text(encoding="utf-8", errors="ignore")
+n = re.sub(r"^languages=fa_IR\s*$", "languages=en_US", t, flags=re.MULTILINE)
+n = re.sub(r"^common\\DefaultLanguage=1065\s*$", r"common\\DefaultLanguage=1033", n, flags=re.MULTILINE)
+n = re.sub(r"^common\\Local\\UILanguage=1065\s*$", r"common\\Local\\UILanguage=1033", n, flags=re.MULTILINE)
+if n != t:
+    p.write_text(n, encoding="utf-8")
+PY
+        fi
     done
     echo "Done! Quit WPS Office (Cmd+Q) and reopen it."
     exit 0

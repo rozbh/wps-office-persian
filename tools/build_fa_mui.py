@@ -159,8 +159,8 @@ def main() -> int:
     parser.add_argument(
         "--out-mui",
         type=Path,
-        default=ROOT / "Build/MUI/mui/fa_IR",
-        help="Output fa_IR MUI folder",
+        default=None,
+        help="Output fa_IR MUI folder (auto-selects Build/MUI/mui-wps12/fa_IR for WPS 12 or Build/MUI/mui/fa_IR for WPS 11)",
     )
     parser.add_argument(
         "--base-addons",
@@ -189,7 +189,16 @@ def main() -> int:
         )
         return 1
 
-    out_mui = args.out_mui
+    is_v12_base = (args.base_mui / "kdesign.qm").is_file() or (
+        args.base_mui.parent / "lang_list/lang_list.json"
+    ).is_file()
+    out_mui = args.out_mui or (
+        ROOT / "Build/MUI/mui-wps12/fa_IR" if is_v12_base else ROOT / "Build/MUI/mui/fa_IR"
+    )
+    if args.base_addons is None and is_v12_base:
+        cand_addons = args.base_mui.parent.parent / "addons"
+        if cand_addons.is_dir():
+            args.base_addons = cand_addons
     out_mui.mkdir(parents=True, exist_ok=True)
 
     # 1. Icon (both fa_IR.png for WPS 11 and flag.png for WPS 12) + lang.conf

@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     Windows installer for WPS Office Persian (fa_IR) Spellcheck & MUI pack.
 .DESCRIPTION
@@ -47,6 +47,8 @@ function Resolve-PayloadPaths {
             MuiSrcV11    = Join-Path $RepoRoot "Build\MUI\mui\fa_IR"
             MuiSrcV12    = Join-Path $RepoRoot "Build\MUI\mui-wps12\fa_IR"
             AddonsSrcV12 = Join-Path $RepoRoot "Build\MUI\mui-wps12\addons"
+            LangListV11  = Join-Path $RepoRoot "Fix-language-selector\lang_list_community.json"
+            LangListV12  = Join-Path $RepoRoot "Fix-language-selector\lang_list_wps12.json"
         }
     }
 
@@ -58,6 +60,8 @@ function Resolve-PayloadPaths {
                 MuiSrcV11    = Join-Path $candidate "mui\fa_IR"
                 MuiSrcV12    = Join-Path $candidate "mui-wps12\fa_IR"
                 AddonsSrcV12 = Join-Path $candidate "mui-wps12\addons"
+                LangListV11  = Join-Path $candidate "lang_list\lang_list_community.json"
+                LangListV12  = Join-Path $candidate "lang_list\lang_list.json"
             }
         }
     }
@@ -90,6 +94,8 @@ function Resolve-PayloadPaths {
         MuiSrcV11    = Join-Path $extractDir "mui\fa_IR"
         MuiSrcV12    = Join-Path $extractDir "mui-wps12\fa_IR"
         AddonsSrcV12 = Join-Path $extractDir "mui-wps12\addons"
+        LangListV11  = Join-Path $extractDir "lang_list\lang_list_community.json"
+        LangListV12  = Join-Path $extractDir "lang_list\lang_list.json"
     }
 }
 
@@ -164,7 +170,7 @@ function Copy-FolderClean([string]$Src, [string]$Dst) {
     Copy-Item -Path $Src -Destination $Dst -Recurse -Force
 }
 
-function Add-FaToLangListJson([string]$JsonPath) {
+function Add-FaToLangListJson([string]$JsonPath, [string]$RefJsonPath) {
     if (-not (Test-Path $JsonPath)) { return }
     $backup = "$JsonPath.backup.fa_IR"
     if (-not (Test-Path $backup)) {
@@ -172,19 +178,45 @@ function Add-FaToLangListJson([string]$JsonPath) {
     }
     try {
         $raw = Get-Content -Path $JsonPath -Raw -Encoding UTF8
-        $items = $raw | ConvertFrom-Json
-        if ($items -is [System.Array] -and -not ($items | Where-Object { $_.locale -eq "fa_IR" })) {
+        $items = @($raw | ConvertFrom-Json)
+        $isV11 = ((Split-Path -Leaf $JsonPath) -ieq "lang_list_community.json") -or (
+            $items.Count -gt 0 -and $null -ne $items[0].PSObject.Properties["text"]
+        )
+        $newEntry = $null
+        if ($isV11 -and $RefJsonPath -and (Test-Path $RefJsonPath)) {
+            $refItems = @((Get-Content -Path $RefJsonPath -Raw -Encoding UTF8) | ConvertFrom-Json)
+            $newEntry = $refItems | Where-Object { $_.locale -eq "fa_IR" } | Select-Object -First 1
+        }
+        if (-not $newEntry) {
             $newEntry = [PSCustomObject]@{
                 locale       = "fa_IR"
                 display_name = "فارسی (ایران)"
-                plugin_name  = "klangfair"
+                plugin_name  = ""
             }
-            $updated = @($items) + $newEntry
-            $jsonOut = $updated | ConvertTo-Json -Depth 10
-            $utf8NoBom = New-Object System.Text.UTF8Encoding $false
-            [System.IO.File]::WriteAllText($JsonPath, $jsonOut, $utf8NoBom)
-            Write-Host "  [+] Added fa_IR entry -> $JsonPath" -ForegroundColor Green
         }
+        $filtered = @($items | Where-Object { $_.locale -ne "fa_IR" })
+        $insertIdx = -1
+        for ($i = 0; $i -lt $filtered.Count; $i++) {
+            if ($filtered[$i].locale -eq "en_US") {
+                $insertIdx = $i + 1
+                break
+            }
+        }
+        $updated = New-Object System.Collections.Generic.List[object]
+        if ($insertIdx -lt 0) {
+            $updated.Add($newEntry)
+            foreach ($it in $filtered) { $updated.Add($it) }
+        } else {
+            for ($i = 0; $i -lt $filtered.Count; $i++) {
+                if ($i -eq $insertIdx) { $updated.Add($newEntry) }
+                $updated.Add($filtered[$i])
+            }
+            if ($insertIdx -ge $filtered.Count) { $updated.Add($newEntry) }
+        }
+        $jsonOut = $updated.ToArray() | ConvertTo-Json -Depth 10
+        $utf8NoBom = New-Object System.Text.UTF8Encoding $false
+        [System.IO.File]::WriteAllText($JsonPath, $jsonOut, $utf8NoBom)
+        Write-Host "  [+] Registered fa_IR in language selector -> $JsonPath" -ForegroundColor Green
     } catch {
         Write-Warning "Could not merge $JsonPath automatically: $_"
     }
@@ -196,7 +228,7 @@ try {
     if ($Uninstall) {
         Write-Host "=== Uninstalling WPS Office Persian (fa_IR) Pack ===" -ForegroundColor Cyan
         foreach ($o6 in $office6List) {
-            foreach ($rel in @("dicts\spellcheck\fa_IR", "dicts\fa_IR", "mui\fa_IR")) {
+            foreach ($rel in @("dicts\spellcheck\fa_IR", "dicts\fa_IR", "mui\fa_IR", "templates\wps\fa_IR")) {
                 $target = Join-Path $o6 $rel
                 if (Test-Path $target) {
                     Remove-Item -Path $target -Recurse -Force
@@ -212,23 +244,57 @@ try {
                     }
                 }
             }
-                foreach ($ll in @("mui\lang_list\lang_list.json", "mui\lang_list\lang_list_community.json")) {
+            foreach ($ll in @("mui\lang_list\lang_list.json", "mui\lang_list\lang_list_community.json")) {
                 $orig = Join-Path $o6 $ll
                 $bak  = "$orig.backup.fa_IR"
                 if (Test-Path $bak) {
-                    Move-Item -Path $bak -Destination $orig -Force
-                    Write-Host "  [-] Restored $orig" -ForegroundColor Yellow
+                    $hasFa = (Test-Path $orig) -and ((Get-Content -Path $orig -Raw -Encoding UTF8 -ErrorAction SilentlyContinue) -match '"fa_IR"')
+                    if ((-not (Test-Path $orig)) -or $hasFa) {
+                        Move-Item -Path $bak -Destination $orig -Force
+                        Write-Host "  [-] Restored $orig" -ForegroundColor Yellow
+                    } else {
+                        Remove-Item -Path $bak -Force -ErrorAction SilentlyContinue
+                    }
+                } elseif (Test-Path $orig) {
+                    try {
+                        $raw = Get-Content -Path $orig -Raw -Encoding UTF8
+                        if ($raw -match '"fa_IR"') {
+                            $arr = @($raw | ConvertFrom-Json | Where-Object { $_.locale -ne "fa_IR" })
+                            $utf8NoBom = New-Object System.Text.UTF8Encoding $false
+                            [System.IO.File]::WriteAllText($orig, ($arr | ConvertTo-Json -Depth 10), $utf8NoBom)
+                            Write-Host "  [-] Removed fa_IR entry from $orig" -ForegroundColor Yellow
+                        }
+                    } catch {}
                 }
             }
         }
         $regCommon = "HKCU:\Software\Kingsoft\Office\6.0\Common"
         if (Test-Path $regCommon) {
             try {
-                $curLang = (Get-ItemProperty -Path $regCommon -ErrorAction SilentlyContinue).Language
-                if ($curLang -eq "fa_IR") {
+                $props = Get-ItemProperty -Path $regCommon -ErrorAction SilentlyContinue
+                $resetDone = $false
+                if ($props.Language -eq "fa_IR") {
                     Set-ItemProperty -Path $regCommon -Name "Language" -Value "en_US" -ErrorAction SilentlyContinue
+                    $resetDone = $true
+                }
+                if ($props.DefaultLanguage -eq 1065 -or $props.DefaultLanguage -eq "1065") {
                     Set-ItemProperty -Path $regCommon -Name "DefaultLanguage" -Value 1033 -ErrorAction SilentlyContinue
-                    Write-Host "  [-] Reset WPS Windows Registry UI language to English (en_US)" -ForegroundColor Yellow
+                    $resetDone = $true
+                }
+                if ($props.onlineLangPath -and $props.onlineLangPath -like "klangfair*") {
+                    Remove-ItemProperty -Path $regCommon -Name "onlineLangPath" -ErrorAction SilentlyContinue
+                    $resetDone = $true
+                }
+                $regLocal = Join-Path $regCommon "Local"
+                if (Test-Path $regLocal) {
+                    $localProps = Get-ItemProperty -Path $regLocal -ErrorAction SilentlyContinue
+                    if ($localProps.UILanguage -eq 1065 -or $localProps.UILanguage -eq "1065") {
+                        Set-ItemProperty -Path $regLocal -Name "UILanguage" -Value 1033 -ErrorAction SilentlyContinue
+                        $resetDone = $true
+                    }
+                }
+                if ($resetDone) {
+                    Write-Host "  [-] Reset WPS Windows Registry UI language to English (en_US / LCID 1033)" -ForegroundColor Yellow
                 }
             } catch {}
         }
@@ -241,6 +307,8 @@ try {
     $MuiSrcV11    = $paths.MuiSrcV11
     $MuiSrcV12    = $paths.MuiSrcV12
     $AddonsSrcV12 = $paths.AddonsSrcV12
+    $LangListV11  = $paths.LangListV11
+    $LangListV12  = $paths.LangListV12
 
     if (-not (Test-Path (Join-Path $DictSrc "main.aff"))) {
         throw "Persian dictionary not found at $DictSrc"
@@ -289,8 +357,8 @@ try {
                     }
                     Write-Host "  [+] Installed Main Page Persian addons -> $o6\addons\*\mui\fa_IR" -ForegroundColor Green
                 }
-                Add-FaToLangListJson (Join-Path $o6 "mui\lang_list\lang_list.json")
-                Add-FaToLangListJson (Join-Path $o6 "mui\lang_list\lang_list_community.json")
+                Add-FaToLangListJson (Join-Path $o6 "mui\lang_list\lang_list.json") $LangListV12
+                Add-FaToLangListJson (Join-Path $o6 "mui\lang_list\lang_list_community.json") $LangListV11
             }
         } catch {
             Write-Warning "Skipped $o6 (may require Administrator privileges): $_"
@@ -304,6 +372,11 @@ try {
         }
         Set-ItemProperty -Path $regCommon -Name "Language" -Value "fa_IR"
         Set-ItemProperty -Path $regCommon -Name "DefaultLanguage" -Value 1065
+        $regLocal = Join-Path $regCommon "Local"
+        if (-not (Test-Path $regLocal)) {
+            New-Item -Path $regLocal -Force | Out-Null
+        }
+        Set-ItemProperty -Path $regLocal -Name "UILanguage" -Value 1065
         Write-Host "  [+] Set WPS UI language to Persian (fa_IR / LCID 1065) in Windows Registry" -ForegroundColor Green
     }
 
