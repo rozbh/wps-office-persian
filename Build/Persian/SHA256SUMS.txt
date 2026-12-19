@@ -1,8 +1,8 @@
 f24ad95bc17caabc47835ef15a81ddda07782e3c00a9a16e247d44bd70b2c91b  wps-persian-dict-fa_IR.tar.xz
 2d4fd31a7e0a89e5552d0ab8cae7c5f9cad18a6c5e4ef667488125ce7b4adc6a  wps-persian-dict-fa_IR.zip
-396fa172c6758a7fdc08e8fa33134dee4600408459080495eecf4c15b3264e81  wps-persian-full-pack.tar.xz
-fc3f1d072197df95ae7fc832a43b54ad796416011d2d1280ead668f50746056e  wps-persian-full-pack.zip
+0e94ee53b4e8c5031aac17b7619c15251648df9aa9c0765a8f557f7aaa373237  wps-persian-full-pack.tar.xz
+ab9f5ebedb002602535bdb1f71d9eff7740f00fc521a937e3894eb71e4011883  wps-persian-full-pack.zip
 5a0f1b85e3bfdbb009fd38e5b1308c0ef3b058aa9639190249e91d3d8f17b81f  wps-persian-mui-fa_IR.tar.xz
 e39e23f0d40a560688e91a3c82df9a9c96404b8b811dd994c25c5f71354fdc72  wps-persian-mui-fa_IR.zip
-179df8f34b7033aff948b516be53d958730e646306f44c6ec457cc312dd88876  wps-persian-mui-wps12-fa_IR.tar.xz
-e34d864686236638a4e46b3f311f780c424c134bfa4d7308d60138855d750630  wps-persian-mui-wps12-fa_IR.zip
+9bb5d44ba35e934862480900cad319af3e797df4c1ca0ac09d6dd903f221d2ee  wps-persian-mui-wps12-fa_IR.tar.xz
+1e87d7876bf520fa85769cd3aaa4ea438a6d6667adebdc8189f0db9110ecdf84  wps-persian-mui-wps12-fa_IR.zip

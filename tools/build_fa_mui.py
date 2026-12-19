@@ -322,6 +322,13 @@ def main() -> int:
             for qm_path in qm_files:
                 base_qm = qm_tool.read_qm(qm_path)
                 new_qm, tr_c, tot_c = qm_tool.apply_glossary_to_qm(base_qm, exact_map, context_map)
+                # In klangmanager.qm, KLangManager::tr("locale") (en_US value "English") is the language's own display label in Switch Language!
+                if addon_dir.name == "klangmanager" and qm_path.name == "klangmanager.qm":
+                    locale_hash = qm_tool.elf_hash(b"localeKLangManager")
+                    for msg in new_qm.messages:
+                        if msg.original_hash == locale_hash or msg.translations == ["English"]:
+                            msg.translations = ["فارسی (ایران)"]
+                            tr_c += 1
                 addon_tr += tr_c
                 addon_total += tot_c
                 target_qm = dst_dir / qm_path.name
