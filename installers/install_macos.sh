@@ -92,6 +92,7 @@ resolve_payload_paths() {
         ADDONS_SRC="${REPO_ROOT}/Build/MUI/mui-wps12/addons"
         LANG_LIST_V11="${REPO_ROOT}/Fix-language-selector/lang_list_community.json"
         LANG_LIST_V12="${REPO_ROOT}/Fix-language-selector/lang_list_wps12.json"
+        LANG_SETTING_V12="${REPO_ROOT}/Fix-language-selector/lang_setting_wps12.json"
         return 0
     fi
 
@@ -109,6 +110,7 @@ resolve_payload_paths() {
         ADDONS_SRC="${base}/mui-wps12/addons"
         LANG_LIST_V11="${base}/lang_list/lang_list_community.json"
         LANG_LIST_V12="${base}/lang_list/lang_list.json"
+        LANG_SETTING_V12="${base}/lang_list/lang_setting.json"
         return 0
     fi
 
@@ -146,6 +148,7 @@ resolve_payload_paths() {
     ADDONS_SRC="${TMP_WORK}/pack/mui-wps12/addons"
     LANG_LIST_V11="${TMP_WORK}/pack/lang_list/lang_list_community.json"
     LANG_LIST_V12="${TMP_WORK}/pack/lang_list/lang_list.json"
+    LANG_SETTING_V12="${TMP_WORK}/pack/lang_list/lang_setting.json"
 }
 
 APP_CANDIDATES=(
@@ -234,6 +237,76 @@ PY
             fi
             echo "  [+] Updated language selector    -> ${ll_dir}/lang_list.json"
         fi
+        if [[ -d "${ll_dir}" ]] && [[ -f "${ll_dir}/lang_list.json" || -f "${base}/mui/en_US/kdesign.qm" ]]; then
+            local ls_file="${ll_dir}/lang_setting.json"
+            local ls_marker="${ll_dir}/lang_setting.json.created_by_fa_IR"
+            local ls_bak="${ll_dir}/lang_setting.json.backup.fa_IR"
+            if [[ -f "${ls_file}" && ! -f "${ls_marker}" && ! -f "${ls_bak}" ]]; then
+                "${cmd_prefix[@]}" cp "${ls_file}" "${ls_bak}"
+            elif [[ ! -f "${ls_file}" && ! -f "${ls_bak}" ]]; then
+                "${cmd_prefix[@]}" touch "${ls_marker}"
+                "${cmd_prefix[@]}" chmod 0644 "${ls_marker}"
+            fi
+            if command -v python3 >/dev/null 2>&1; then
+                local tmp_ls
+                tmp_ls="$(mktemp)"
+                python3 - "${ls_file}" "${ll_dir}/lang_list.json" "${LANG_SETTING_V12:-}" "${tmp_ls}" <<'PY'
+import json, sys
+from pathlib import Path
+
+ls_p, ll_p, ref_p, out_p = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]) if sys.argv[3] else None, Path(sys.argv[4])
+fa_item = {"lang": "fa_IR", "name_current_lang": "فارسی (ایران)", "plugin_name": "", "type": "", "online": False}
+items = None
+
+if ls_p.is_file():
+    try:
+        cur = json.loads(ls_p.read_text(encoding="utf-8"))
+        if isinstance(cur, dict) and isinstance(cur.get("list"), list):
+            items = cur["list"]
+    except Exception:
+        items = None
+
+if items is None and ll_p.is_file():
+    try:
+        ll = json.loads(ll_p.read_text(encoding="utf-8"))
+        if isinstance(ll, list):
+            items = []
+            for x in ll:
+                if isinstance(x, dict) and x.get("locale"):
+                    plug = "" if x["locale"] == "fa_IR" else (x.get("plugin_name") or "")
+                    items.append({
+                        "lang": x["locale"],
+                        "name_current_lang": x.get("display_name") or x["locale"],
+                        "plugin_name": plug,
+                        "type": "",
+                        "online": bool(plug),
+                    })
+    except Exception:
+        items = None
+
+if items is not None:
+    filtered = [x for x in items if not (isinstance(x, dict) and x.get("lang") == "fa_IR")]
+    idx = next((i + 1 for i, x in enumerate(filtered) if isinstance(x, dict) and x.get("lang") == "en_US"), 0)
+    filtered.insert(idx, fa_item)
+    out_p.write_text(json.dumps({"list": filtered}, ensure_ascii=False, indent=4) + "\n", encoding="utf-8")
+elif ref_p and ref_p.is_file():
+    out_p.write_bytes(ref_p.read_bytes())
+else:
+    out_p.write_text(json.dumps({
+        "list": [
+            {"lang": "en_US", "name_current_lang": "English", "plugin_name": "", "type": "", "online": False},
+            fa_item,
+        ]
+    }, ensure_ascii=False, indent=4) + "\n", encoding="utf-8")
+PY
+                chmod 0644 "${tmp_ls}"
+                replace_file_atomic "${tmp_ls}" "${ls_file}" "${need_sudo}"
+                rm -f "${tmp_ls}"
+            elif [[ -f "${LANG_SETTING_V12:-}" ]]; then
+                replace_file_atomic "${LANG_SETTING_V12}" "${ls_file}" "${need_sudo}"
+            fi
+            echo "  [+] Enabled Settings language    -> ${ls_file}"
+        fi
         if [[ -f "${ll_dir}/lang_list_community.json" && -f "${LANG_LIST_V11:-}" ]]; then
             if [[ ! -f "${ll_dir}/lang_list_community.json.backup.fa_IR" ]]; then
                 "${cmd_prefix[@]}" cp "${ll_dir}/lang_list_community.json" "${ll_dir}/lang_list_community.json.backup.fa_IR"
@@ -260,11 +333,15 @@ uninstall_from() {
     if [[ -d "${base}/addons" ]]; then
         "${cmd_prefix[@]}" find "${base}/addons" -type d -path "*/mui/fa_IR" -exec rm -rf {} + 2>/dev/null || true
     fi
-    for f in "lang_list.json" "lang_list_community.json"; do
+    for f in "lang_list.json" "lang_list_community.json" "lang_setting.json"; do
         local ll_file="${base}/mui/lang_list/${f}"
         local bak="${ll_file}.backup.fa_IR"
+        local marker="${ll_file}.created_by_fa_IR"
         "${cmd_prefix[@]}" rm -f "${ll_file}.fa_IR.tmp"
-        if [[ -f "${bak}" ]]; then
+        if [[ -f "${marker}" ]]; then
+            "${cmd_prefix[@]}" rm -f "${ll_file}" "${marker}" "${bak}"
+            echo "  [-] Removed ${ll_file}"
+        elif [[ -f "${bak}" ]]; then
             if [[ ! -f "${ll_file}" ]] || grep -q '"fa_IR"' "${ll_file}" 2>/dev/null; then
                 "${cmd_prefix[@]}" mv -f "${bak}" "${ll_file}"
                 echo "  [-] Restored ${ll_file}"
@@ -282,6 +359,9 @@ data = json.loads(src.read_text(encoding="utf-8"))
 if isinstance(data, list):
     cleaned = [x for x in data if not (isinstance(x, dict) and x.get("locale") == "fa_IR")]
     out.write_text(json.dumps(cleaned, ensure_ascii=False, indent=4) + "\n", encoding="utf-8")
+elif isinstance(data, dict) and isinstance(data.get("list"), list):
+    data["list"] = [x for x in data["list"] if not (isinstance(x, dict) and x.get("lang") == "fa_IR")]
+    out.write_text(json.dumps(data, ensure_ascii=False, indent=4) + "\n", encoding="utf-8")
 else:
     sys.exit(1)
 PY
@@ -303,7 +383,7 @@ if [[ "${UNINSTALL}" -eq 1 ]]; then
         if [[ -d "${p}" ]]; then
             if [[ -w "${p}" ]]; then
                 uninstall_from "${p}" 0
-            elif [[ -d "${p}/mui/fa_IR" || -d "${p}/dicts/fa_IR" || -f "${p}/mui/lang_list/lang_list.json.backup.fa_IR" ]]; then
+            elif [[ -d "${p}/mui/fa_IR" || -d "${p}/dicts/fa_IR" || -f "${p}/mui/lang_list/lang_list.json.backup.fa_IR" || -f "${p}/mui/lang_list/lang_setting.json.created_by_fa_IR" ]]; then
                 uninstall_from "${p}" 1
             fi
         fi

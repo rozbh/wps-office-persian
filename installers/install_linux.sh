@@ -90,6 +90,8 @@ resolve_payload_paths() {
         ADDONS_SRC_V12="${REPO_ROOT}/Build/MUI/mui-wps12/addons"
         LANG_LIST_V11="${REPO_ROOT}/Fix-language-selector/lang_list_community.json"
         LANG_LIST_V12="${REPO_ROOT}/Fix-language-selector/lang_list_wps12.json"
+        LANG_SETTING_V12="${REPO_ROOT}/Fix-language-selector/lang_setting_wps12.json"
+        LANG_SHIM="${REPO_ROOT}/Build/linux-x64/wps_langlist_fa.so"
         return 0
     fi
 
@@ -107,6 +109,8 @@ resolve_payload_paths() {
         ADDONS_SRC_V12="${base}/mui-wps12/addons"
         LANG_LIST_V11="${base}/lang_list/lang_list_community.json"
         LANG_LIST_V12="${base}/lang_list/lang_list.json"
+        LANG_SETTING_V12="${base}/lang_list/lang_setting.json"
+        LANG_SHIM="${base}/linux-x64/wps_langlist_fa.so"
         return 0
     fi
 
@@ -171,6 +175,8 @@ PY
     ADDONS_SRC_V12="${TMP_WORK}/pack/mui-wps12/addons"
     LANG_LIST_V11="${TMP_WORK}/pack/lang_list/lang_list_community.json"
     LANG_LIST_V12="${TMP_WORK}/pack/lang_list/lang_list.json"
+    LANG_SETTING_V12="${TMP_WORK}/pack/lang_list/lang_setting.json"
+    LANG_SHIM="${TMP_WORK}/pack/linux-x64/wps_langlist_fa.so"
 }
 
 run_root() {
@@ -439,6 +445,86 @@ PY
         fi
         echo "  [+] Updated WPS 12 language selector       -> ${ll_dir}/lang_list.json"
     fi
+    # WPS 12 Settings Center (☰ -> Settings -> Work Environment -> Language) reads lang_setting.json
+    if [[ -f "${ll_dir}/lang_list.json" || -f "${office6_dir}/mui/en_US/kdesign.qm" || -f "${office6_dir}/libkprometheus.so" ]]; then
+        local ls_file="${ll_dir}/lang_setting.json"
+        local ls_marker="${ll_dir}/lang_setting.json.created_by_fa_IR"
+        local ls_bak="${ll_dir}/lang_setting.json.backup.fa_IR"
+        if [[ -f "${ls_file}" && ! -f "${ls_marker}" && ! -f "${ls_bak}" ]]; then
+            if [[ "${use_root}" -eq 1 ]]; then
+                run_root cp "${ls_file}" "${ls_bak}"
+            else
+                cp "${ls_file}" "${ls_bak}"
+            fi
+        elif [[ ! -f "${ls_file}" && ! -f "${ls_bak}" ]]; then
+            if [[ "${use_root}" -eq 1 ]]; then
+                run_root touch "${ls_marker}"
+                run_root chmod 0644 "${ls_marker}"
+            else
+                touch "${ls_marker}"
+                chmod 0644 "${ls_marker}"
+            fi
+        fi
+        if command -v python3 >/dev/null 2>&1; then
+            local tmp_ls
+            tmp_ls="$(mktemp)"
+            python3 - "${ls_file}" "${ll_dir}/lang_list.json" "${LANG_SETTING_V12:-}" "${tmp_ls}" <<'PY'
+import json, sys
+from pathlib import Path
+
+ls_p, ll_p, ref_p, out_p = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]) if sys.argv[3] else None, Path(sys.argv[4])
+fa_item = {"lang": "fa_IR", "name_current_lang": "فارسی (ایران)", "plugin_name": "", "type": "", "online": False}
+items = None
+
+if ls_p.is_file():
+    try:
+        cur = json.loads(ls_p.read_text(encoding="utf-8"))
+        if isinstance(cur, dict) and isinstance(cur.get("list"), list):
+            items = cur["list"]
+    except Exception:
+        items = None
+
+if items is None and ll_p.is_file():
+    try:
+        ll = json.loads(ll_p.read_text(encoding="utf-8"))
+        if isinstance(ll, list):
+            items = []
+            for x in ll:
+                if isinstance(x, dict) and x.get("locale"):
+                    plug = "" if x["locale"] == "fa_IR" else (x.get("plugin_name") or "")
+                    items.append({
+                        "lang": x["locale"],
+                        "name_current_lang": x.get("display_name") or x["locale"],
+                        "plugin_name": plug,
+                        "type": "",
+                        "online": bool(plug),
+                    })
+    except Exception:
+        items = None
+
+if items is not None:
+    filtered = [x for x in items if not (isinstance(x, dict) and x.get("lang") == "fa_IR")]
+    idx = next((i + 1 for i, x in enumerate(filtered) if isinstance(x, dict) and x.get("lang") == "en_US"), 0)
+    filtered.insert(idx, fa_item)
+    out_p.write_text(json.dumps({"list": filtered}, ensure_ascii=False, indent=4) + "\n", encoding="utf-8")
+elif ref_p and ref_p.is_file():
+    out_p.write_bytes(ref_p.read_bytes())
+else:
+    out_p.write_text(json.dumps({
+        "list": [
+            {"lang": "en_US", "name_current_lang": "English", "plugin_name": "", "type": "", "online": False},
+            fa_item,
+        ]
+    }, ensure_ascii=False, indent=4) + "\n", encoding="utf-8")
+PY
+            chmod 0644 "${tmp_ls}"
+            replace_file_atomic "${tmp_ls}" "${ls_file}" "${use_root}"
+            rm -f "${tmp_ls}"
+        elif [[ -f "${LANG_SETTING_V12:-}" ]]; then
+            replace_file_atomic "${LANG_SETTING_V12}" "${ls_file}" "${use_root}"
+        fi
+        echo "  [+] Enabled WPS 12 Settings language menu  -> ${ls_file}"
+    fi
 }
 
 configure_office_conf_persian() {
@@ -547,10 +633,20 @@ restore_or_strip_lang_list() {
     local ll_file="$1"
     local use_root="$2"
     local bak="${ll_file}.backup.fa_IR"
+    local marker="${ll_file}.created_by_fa_IR"
     if [[ "${use_root}" -eq 1 ]]; then
         run_root rm -f "${ll_file}.fa_IR.tmp"
     else
         rm -f "${ll_file}.fa_IR.tmp"
+    fi
+    if [[ -f "${marker}" ]]; then
+        if [[ "${use_root}" -eq 1 ]]; then
+            run_root rm -f "${ll_file}" "${marker}" "${bak}"
+        else
+            rm -f "${ll_file}" "${marker}" "${bak}"
+        fi
+        echo "  [-] Removed ${ll_file}"
+        return 0
     fi
     if [[ -f "${bak}" ]]; then
         if [[ ! -f "${ll_file}" ]] || grep -q '"fa_IR"' "${ll_file}" 2>/dev/null; then
@@ -581,6 +677,9 @@ data = json.loads(src.read_text(encoding="utf-8"))
 if isinstance(data, list):
     cleaned = [x for x in data if not (isinstance(x, dict) and x.get("locale") == "fa_IR")]
     out.write_text(json.dumps(cleaned, ensure_ascii=False, indent=4) + "\n", encoding="utf-8")
+elif isinstance(data, dict) and isinstance(data.get("list"), list):
+    data["list"] = [x for x in data["list"] if not (isinstance(x, dict) and x.get("lang") == "fa_IR")]
+    out.write_text(json.dumps(data, ensure_ascii=False, indent=4) + "\n", encoding="utf-8")
 else:
     sys.exit(1)
 PY
@@ -589,6 +688,54 @@ PY
             echo "  [-] Removed fa_IR entry from ${ll_file}"
         fi
         rm -f "${tmp_clean}"
+    fi
+}
+
+# WPS 12 hides every lang_list.json entry missing from its built-in LangList allowlist
+# (fa_IR is missing). Preload a small library, for the Flatpak only, that adds fa_IR to it.
+FP_SHIM="${HOME}/.var/app/com.wps.Office/data/wps-persian/wps_langlist_fa.so"
+FP_OVERRIDE="${HOME}/.local/share/flatpak/overrides/com.wps.Office"
+
+install_flatpak_lang_shim() {
+    if [[ ! -f "${LANG_SHIM:-}" || "$(uname -m)" != "x86_64" ]]; then
+        echo "  [!] Language-list library unavailable; Persian will not appear in Switch Language (use --set-ui-persian)."
+        return 0
+    fi
+    local current
+    current="$({ flatpak override --user --show com.wps.Office; flatpak override --show com.wps.Office; } 2>/dev/null \
+        | sed -n 's/^LD_PRELOAD=//p' | head -n 1 || true)"
+    if [[ -n "${current}" && "${current}" != "${FP_SHIM}" ]]; then
+        echo "  [!] LD_PRELOAD is already set for com.wps.Office (${current}); left unchanged. Use --set-ui-persian instead."
+        return 0
+    fi
+    mkdir -p "$(dirname "${FP_SHIM}")"
+    # Replace by rename: a running WPS may have the old file mapped.
+    install -m 0644 "${LANG_SHIM}" "${FP_SHIM}.tmp"
+    mv -f "${FP_SHIM}.tmp" "${FP_SHIM}"
+    if flatpak override --user --env=LD_PRELOAD="${FP_SHIM}" com.wps.Office; then
+        echo "  [+] Enabled فارسی (ایران) in Switch Language -> ${FP_SHIM}"
+    else
+        echo "  [!] Could not set the Flatpak override; Persian will not appear in Switch Language (use --set-ui-persian)."
+    fi
+}
+
+remove_flatpak_lang_shim() {
+    if [[ -f "${FP_OVERRIDE}" ]] && grep -qxF "LD_PRELOAD=${FP_SHIM}" "${FP_OVERRIDE}"; then
+        local tmp_ov
+        tmp_ov="$(mktemp)"
+        grep -vxF "LD_PRELOAD=${FP_SHIM}" "${FP_OVERRIDE}" > "${tmp_ov}" || true
+        if grep -q '=' "${tmp_ov}"; then
+            cat "${tmp_ov}" > "${FP_OVERRIDE}"
+        else
+            rm -f "${FP_OVERRIDE}"
+        fi
+        rm -f "${tmp_ov}"
+        echo "  [-] Removed Switch Language override for com.wps.Office"
+    fi
+    if [[ -f "${FP_SHIM}" ]]; then
+        rm -f "${FP_SHIM}"
+        rmdir "$(dirname "${FP_SHIM}")" 2>/dev/null || true
+        echo "  [-] Removed ${FP_SHIM}"
     fi
 }
 
@@ -625,7 +772,7 @@ do_uninstall() {
         if [[ -d "${user_fp_extra}/addons" ]]; then
             find "${user_fp_extra}/addons" -type d -path "*/mui/fa_IR" -exec rm -rf {} + 2>/dev/null || true
         fi
-        for f in "lang_list_community.json" "lang_list.json"; do
+        for f in "lang_list_community.json" "lang_list.json" "lang_setting.json"; do
             restore_or_strip_lang_list "${user_fp_extra}/mui/lang_list/${f}" 0
         done
     fi
@@ -645,7 +792,7 @@ do_uninstall() {
                 if [[ -d "${sys_office6}/addons" ]]; then
                     run_root find "${sys_office6}/addons" -type d -path "*/mui/fa_IR" -exec rm -rf {} + 2>/dev/null || true
                 fi
-                for f in "lang_list_community.json" "lang_list.json"; do
+                for f in "lang_list_community.json" "lang_list.json" "lang_setting.json"; do
                     restore_or_strip_lang_list "${sys_office6}/mui/lang_list/${f}" 1
                 done
             fi
@@ -655,7 +802,7 @@ do_uninstall() {
             "/opt/kingsoft/wps-office/office6" \
             "/usr/lib/office6" \
             "/var/lib/flatpak/app/com.wps.Office/current/active/files/extra/wps-office/office6"; do
-            if [[ -d "${sys_probe}/mui/fa_IR" || -f "${sys_probe}/mui/lang_list/lang_list.json.backup.fa_IR" ]]; then
+            if [[ -d "${sys_probe}/mui/fa_IR" || -f "${sys_probe}/mui/lang_list/lang_list.json.backup.fa_IR" || -f "${sys_probe}/mui/lang_list/lang_setting.json.created_by_fa_IR" ]]; then
                 echo "  [i] Note: System/Flatpak files remain in ${sys_probe}; re-run --uninstall without --user-only to remove them."
             fi
         done
@@ -700,6 +847,7 @@ do_uninstall() {
         "${HOME}/snap/wps-2019-snap/current/.config/Kingsoft/Office.conf"; do
         reset_office_conf_english "${conf_file}"
     done
+    remove_flatpak_lang_shim
     echo "Done! WPS Office is restored to English (en_US). Restart WPS Office for changes to take effect."
 }
 
@@ -749,8 +897,12 @@ if has_flatpak_wps; then
         install_online_lang_pool "${HOME}/.var/app/com.wps.Office/data/Kingsoft"
         mkdir -p "${FP_OFFICE6}/mui/lang_list"
         cp "${LANG_LIST_V12}" "${FP_OFFICE6}/mui/lang_list/lang_list.json"
+        if [[ -f "${LANG_SETTING_V12:-}" ]]; then
+            cp "${LANG_SETTING_V12}" "${FP_OFFICE6}/mui/lang_list/lang_setting.json"
+        fi
         echo "  [+] Installed Flatpak language list        -> ${FP_OFFICE6}/mui/lang_list/lang_list.json"
         install_persian_fontconfig "${HOME}/.var/app/com.wps.Office/config/fontconfig/conf.d" 1
+        install_flatpak_lang_shim
     fi
     USER_FP_EXTRA="${HOME}/.local/share/flatpak/app/com.wps.Office/current/active/files/extra/wps-office/office6"
     if [[ -d "${USER_FP_EXTRA}" ]]; then
@@ -826,5 +978,7 @@ echo "Next steps:"
 echo "  1. Close all WPS Office windows completely and reopen WPS Writer."
 echo "  2. To enable Persian spellcheck: Review -> Spell Check -> Set Language -> فارسی (ایران) / Persian (Iran)."
 if [[ "${MODE}" == "full" && "${SET_UI_PERSIAN}" -eq 0 ]]; then
-    echo "  3. To switch UI to Persian: Global Settings (☰) -> Switch Language -> فارسی (ایران) (or re-run with --set-ui-persian)."
+    echo "  3. To switch UI to Persian:"
+    echo "     - WPS 12: Global Settings (top right) -> Switch Language -> فارسی (ایران) (Flatpak; on DEB/RPM/Snap use --set-ui-persian)"
+    echo "     - WPS 11: Top-right Switch Language (globe icon) -> فارسی (ایران)"
 fi

@@ -145,7 +145,6 @@
     "Go To": "برو به",
     "Match case": "تطابق حروف بزرگ و کوچک",
     "Use wildcards": "استفاده از نویسه‌های عام",
-
     "File": "پرونده",
     "Home": "خانه",
     "Insert": "درج",
@@ -167,7 +166,6 @@
     "Special Features": "ویژگی‌های ویژه",
     "Developer": "توسعه‌دهنده",
     "Window": "پنجره",
-
     "New Document": "سند جدید",
     "New Blank Document": "سند خالی جدید",
     "New Workbook": "کارپوشه جدید",
@@ -222,7 +220,6 @@
     "Document History": "تاریخچه سند",
     "Auto Backup": "پشتیبان‌گیری خودکار",
     "Switch UI": "تغییر رابط کاربری",
-
     "Undo": "واگرد",
     "Redo": "ازنو",
     "Cut": "برش",
@@ -232,7 +229,6 @@
     "Format Painter": "قلم‌موی قالب‌بندی",
     "Clipboard": "حافظه موقت",
     "Duplicate": "تکثیر",
-
     "Font": "قلم",
     "Font Size": "اندازه قلم",
     "Font Color": "رنگ قلم",
@@ -268,7 +264,6 @@
     "Complex scripts": "خط‌های پیچیده",
     "Expanded": "گسترده",
     "Condensed": "فشرده",
-
     "Paragraph": "پاراگراف",
     "Alignment": "ترازبندی",
     "Align": "تراز کردن",
@@ -334,7 +329,6 @@
     "Keep lines together": "نگه‌داشتن خطوط کنار هم",
     "Keep with next": "نگه‌داشتن با پاراگراف بعدی",
     "Page break before": "شکست صفحه در قبل",
-
     "Page": "صفحه",
     "Pages": "صفحه‌ها",
     "Blank Page": "صفحه خالی",
@@ -372,7 +366,6 @@
     "Height": "ارتفاع",
     "Apply to": "اعمال به",
     "Whole document": "کل سند",
-
     "Table": "جدول",
     "Insert Table": "درج جدول",
     "Draw Table": "رسم جدول",
@@ -388,7 +381,6 @@
     "Cells": "سلول‌ها",
     "Banded Rows": "ردیف‌های راه‌راه",
     "Banded Columns": "ستون‌های راه‌راه",
-
     "Picture": "تصویر",
     "Pictures": "تصاویر",
     "Insert Picture": "درج تصویر",
@@ -463,7 +455,6 @@
     "Position": "موقعیت",
     "Wrap Text": "پیچش متن",
     "Selection Pane": "قاب انتخاب",
-
     "Spell Check": "بررسی املا",
     "Spelling": "املا",
     "Spelling & Grammar": "املا و دستور زبان",
@@ -503,7 +494,6 @@
     "Compare": "مقایسه",
     "Protect Document": "محافظت از سند",
     "Restrict Editing": "محدود کردن ویرایش",
-
     "Zoom": "بزرگ‌نمایی",
     "Zoom In": "بزرگ‌تر",
     "Zoom Out": "کوچک‌تر",
@@ -526,7 +516,6 @@
     "Night Mode": "حالت شب",
     "Daytime": "حالت روز",
     "Parchment": "حالت کاغذی",
-
     "Number": "عدد",
     "Sum": "مجموع",
     "Average": "میانگین",
@@ -569,7 +558,6 @@
     "Recognizing Text": "تشخیص متن (OCR)",
     "Last Modify Time": "زمان آخرین ویرایش",
     "WPS Cloud": "فضای ابری WPS",
-
     "Header & Footer": "سرصفحه و پاصفحه",
     "Page Orientation": "جهت صفحه",
     "Page Size": "اندازه صفحه",
@@ -672,7 +660,6 @@
     "Doc Encryption": "رمزنگاری سند",
     "Hardware Encryption": "رمزنگاری سخت‌افزاری",
     "Encrypt with Certificate": "رمزنگاری با گواهی",
-
     "Make the selected text bold.": "متن انتخاب‌شده را پررنگ می‌کند.",
     "Make your text bold. Click the arrow to choose different font weights.": "متن شما را پررنگ می‌کند. برای انتخاب ضخامت‌های مختلف قلم روی فلش کلیک کنید.",
     "Click the arrow to choose different font weights.": "برای انتخاب ضخامت‌های مختلف قلم روی فلش کلیک کنید.",
@@ -817,7 +804,6 @@
     "Provides the function of setting headers, footers and page numbers.": "امکان تنظیم سرصفحه، پاصفحه و شماره صفحه را فراهم می‌کند.",
     "Provides the function of setting table styles.": "امکان تنظیم سبک‌های جدول را فراهم می‌کند.",
     "Provides the function of setting text styles.": "امکان تنظیم سبک‌های متن را فراهم می‌کند.",
-
     "WPS Docs": "اسناد WPS",
     "Docs": "اسناد",
     "Sheets": "صفحه‌گسترده",
@@ -871,7 +857,6 @@
     "Common Files": "پرونده‌های پرکاربرد",
     "Don't remind me again": "دیگر یادآوری نشود",
     "Language Selection": "انتخاب زبان",
-
     "Not uploaded": "بارگذاری نشده",
     "Premium": "ویژه",
     "Parallel Translate": "ترجمه موازی",
@@ -941,7 +926,6 @@
     "PPT to PDF": "تبدیل PPT به PDF",
     "Image to PDF": "تبدیل تصویر به PDF",
     "Merge PDF": "ادغام PDF",
-
     "WPS Sheets": "صفحه‌گسترده WPS",
     "WPS Slides": "ارائه WPS",
     "WPS PDF": "PDF در WPS",
@@ -1262,6 +1246,13 @@
     "After changing the language, WPS needs to be restarted to display.": "پس از تغییر زبان، برای نمایش زبان جدید باید WPS مجدداً راه‌اندازی شود.",
     "Changing the language requires restarting WPS Office. Please ensure you have saved all your work.": "تغییر زبان نیازمند راه‌اندازی مجدد WPS Office است. لطفاً مطمئن شوید تمام کارهای خود را ذخیره کرده‌اید.",
     "Set Now": "اعمال اکنون",
-    "Set now": "اعمال اکنون"
+    "Set now": "اعمال اکنون",
+    "Display language": "زبان نمایش",
+    "Changing the language to %1 requires restarting WPS Office. Please make sure you have saved all your work.": "تغییر زبان به %1 نیازمند راه‌اندازی مجدد WPS Office است. لطفاً مطمئن شوید تمام کارهای خود را ذخیره کرده‌اید.",
+    "The %1 language pack has been downloaded. Please restart WPS Office to apply.": "بسته زبان %1 بارگیری شد. لطفاً برای اعمال، WPS Office را مجدداً راه‌اندازی کنید.",
+    "Language display after restart": "نمایش زبان پس از راه‌اندازی مجدد",
+    "Downloading language resource": "در حال بارگیری منابع زبان",
+    "Network error, language resource load failed, please try again.": "خطای شبکه؛ بارگذاری منابع زبان ناموفق بود، لطفاً دوباره تلاش کنید.",
+    "Failed to download the %1 language pack. Please click [Global Settings] - [Switch Language] to change the language manually.": "بارگیری بسته زبان %1 ناموفق بود. لطفاً از بخش تنظیمات، زبان را به‌صورت دستی تغییر دهید."
   }
 }

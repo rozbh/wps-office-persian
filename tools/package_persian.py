@@ -114,7 +114,9 @@ def main() -> int:
         (MUI_FA, "mui/fa_IR"),
         (FIX_DIR / "lang_list_community.json", "lang_list/lang_list_community.json"),
         (FIX_DIR / "lang_list_wps12.json", "lang_list/lang_list.json"),
+        (FIX_DIR / "lang_setting_wps12.json", "lang_list/lang_setting.json"),
         (FIX_DIR / "Office.conf.fa_IR", "config/Office.conf.fa_IR"),
+        (ROOT / "Build/linux-x64/wps_langlist_fa.so", "linux-x64/wps_langlist_fa.so"),
     ]
     if (MUI_FA_V12 / "lang.conf").is_file():
         full_entries.append((MUI_FA_V12, "mui-wps12/fa_IR"))

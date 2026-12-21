@@ -47,8 +47,9 @@ function Resolve-PayloadPaths {
             MuiSrcV11    = Join-Path $RepoRoot "Build\MUI\mui\fa_IR"
             MuiSrcV12    = Join-Path $RepoRoot "Build\MUI\mui-wps12\fa_IR"
             AddonsSrcV12 = Join-Path $RepoRoot "Build\MUI\mui-wps12\addons"
-            LangListV11  = Join-Path $RepoRoot "Fix-language-selector\lang_list_community.json"
-            LangListV12  = Join-Path $RepoRoot "Fix-language-selector\lang_list_wps12.json"
+            LangListV11    = Join-Path $RepoRoot "Fix-language-selector\lang_list_community.json"
+            LangListV12    = Join-Path $RepoRoot "Fix-language-selector\lang_list_wps12.json"
+            LangSettingV12 = Join-Path $RepoRoot "Fix-language-selector\lang_setting_wps12.json"
         }
     }
 
@@ -56,12 +57,13 @@ function Resolve-PayloadPaths {
     foreach ($candidate in @($ScriptDir, $RepoRoot)) {
         if ($candidate -and (Test-Path (Join-Path $candidate "dicts\fa_IR\main.aff"))) {
             return @{
-                DictSrc      = Join-Path $candidate "dicts\fa_IR"
-                MuiSrcV11    = Join-Path $candidate "mui\fa_IR"
-                MuiSrcV12    = Join-Path $candidate "mui-wps12\fa_IR"
-                AddonsSrcV12 = Join-Path $candidate "mui-wps12\addons"
-                LangListV11  = Join-Path $candidate "lang_list\lang_list_community.json"
-                LangListV12  = Join-Path $candidate "lang_list\lang_list.json"
+                DictSrc        = Join-Path $candidate "dicts\fa_IR"
+                MuiSrcV11      = Join-Path $candidate "mui\fa_IR"
+                MuiSrcV12      = Join-Path $candidate "mui-wps12\fa_IR"
+                AddonsSrcV12   = Join-Path $candidate "mui-wps12\addons"
+                LangListV11    = Join-Path $candidate "lang_list\lang_list_community.json"
+                LangListV12    = Join-Path $candidate "lang_list\lang_list.json"
+                LangSettingV12 = Join-Path $candidate "lang_list\lang_setting.json"
             }
         }
     }
@@ -94,8 +96,9 @@ function Resolve-PayloadPaths {
         MuiSrcV11    = Join-Path $extractDir "mui\fa_IR"
         MuiSrcV12    = Join-Path $extractDir "mui-wps12\fa_IR"
         AddonsSrcV12 = Join-Path $extractDir "mui-wps12\addons"
-        LangListV11  = Join-Path $extractDir "lang_list\lang_list_community.json"
-        LangListV12  = Join-Path $extractDir "lang_list\lang_list.json"
+        LangListV11    = Join-Path $extractDir "lang_list\lang_list_community.json"
+        LangListV12    = Join-Path $extractDir "lang_list\lang_list.json"
+        LangSettingV12 = Join-Path $extractDir "lang_list\lang_setting.json"
     }
 }
 
@@ -222,6 +225,82 @@ function Add-FaToLangListJson([string]$JsonPath, [string]$RefJsonPath) {
     }
 }
 
+function Set-FaInLangSettingJson([string]$SettingPath, [string]$LangListPath, [string]$RefSettingPath) {
+    $llDir = Split-Path -Parent $SettingPath
+    if (-not (Test-Path $llDir)) { return }
+    $marker = "$SettingPath.created_by_fa_IR"
+    $backup = "$SettingPath.backup.fa_IR"
+    if ((Test-Path $SettingPath) -and (-not (Test-Path $marker)) -and (-not (Test-Path $backup))) {
+        Copy-Item -Path $SettingPath -Destination $backup -Force
+    } elseif ((-not (Test-Path $SettingPath)) -and (-not (Test-Path $backup))) {
+        New-Item -ItemType File -Path $marker -Force | Out-Null
+    }
+    try {
+        $faEntry = [PSCustomObject]@{
+            lang              = "fa_IR"
+            name_current_lang = "فارسی (ایران)"
+            plugin_name       = ""
+            type              = ""
+            online            = $false
+        }
+        $items = $null
+        if (Test-Path $SettingPath) {
+            try {
+                $parsed = (Get-Content -Path $SettingPath -Raw -Encoding UTF8) | ConvertFrom-Json
+                if ($null -ne $parsed.list) {
+                    $items = @($parsed.list)
+                }
+            } catch {}
+        }
+        if (($null -eq $items) -and (Test-Path $LangListPath)) {
+            $llItems = @((Get-Content -Path $LangListPath -Raw -Encoding UTF8) | ConvertFrom-Json)
+            $built = New-Object System.Collections.Generic.List[object]
+            foreach ($x in $llItems) {
+                if ($x.locale) {
+                    $plug = if ($x.locale -eq "fa_IR") { "" } else { [string]$x.plugin_name }
+                    $built.Add([PSCustomObject]@{
+                        lang              = [string]$x.locale
+                        name_current_lang = if ($x.display_name) { [string]$x.display_name } else { [string]$x.locale }
+                        plugin_name       = $plug
+                        type              = ""
+                        online            = [bool]$plug
+                    })
+                }
+            }
+            $items = $built.ToArray()
+        }
+        $utf8NoBom = New-Object System.Text.UTF8Encoding $false
+        if ($null -ne $items) {
+            $filtered = @($items | Where-Object { $_.lang -ne "fa_IR" })
+            $insertIdx = -1
+            for ($i = 0; $i -lt $filtered.Count; $i++) {
+                if ($filtered[$i].lang -eq "en_US") {
+                    $insertIdx = $i + 1
+                    break
+                }
+            }
+            $updated = New-Object System.Collections.Generic.List[object]
+            if ($insertIdx -lt 0) {
+                $updated.Add($faEntry)
+                foreach ($it in $filtered) { $updated.Add($it) }
+            } else {
+                for ($i = 0; $i -lt $filtered.Count; $i++) {
+                    if ($i -eq $insertIdx) { $updated.Add($faEntry) }
+                    $updated.Add($filtered[$i])
+                }
+                if ($insertIdx -ge $filtered.Count) { $updated.Add($faEntry) }
+            }
+            $payload = [PSCustomObject]@{ list = $updated.ToArray() }
+            [System.IO.File]::WriteAllText($SettingPath, ($payload | ConvertTo-Json -Depth 10), $utf8NoBom)
+        } elseif ($RefSettingPath -and (Test-Path $RefSettingPath)) {
+            Copy-Item -Path $RefSettingPath -Destination $SettingPath -Force
+        }
+        Write-Host "  [+] Enabled Settings language selector -> $SettingPath" -ForegroundColor Green
+    } catch {
+        Write-Warning "Could not update $SettingPath automatically: $_"
+    }
+}
+
 try {
     $office6List = Get-WpsOffice6Paths
 
@@ -244,10 +323,14 @@ try {
                     }
                 }
             }
-            foreach ($ll in @("mui\lang_list\lang_list.json", "mui\lang_list\lang_list_community.json")) {
-                $orig = Join-Path $o6 $ll
-                $bak  = "$orig.backup.fa_IR"
-                if (Test-Path $bak) {
+            foreach ($ll in @("mui\lang_list\lang_list.json", "mui\lang_list\lang_list_community.json", "mui\lang_list\lang_setting.json")) {
+                $orig   = Join-Path $o6 $ll
+                $bak    = "$orig.backup.fa_IR"
+                $marker = "$orig.created_by_fa_IR"
+                if (Test-Path $marker) {
+                    Remove-Item -Path $orig, $marker, $bak -Force -ErrorAction SilentlyContinue
+                    Write-Host "  [-] Removed $orig" -ForegroundColor Yellow
+                } elseif (Test-Path $bak) {
                     $hasFa = (Test-Path $orig) -and ((Get-Content -Path $orig -Raw -Encoding UTF8 -ErrorAction SilentlyContinue) -match '"fa_IR"')
                     if ((-not (Test-Path $orig)) -or $hasFa) {
                         Move-Item -Path $bak -Destination $orig -Force
@@ -259,9 +342,15 @@ try {
                     try {
                         $raw = Get-Content -Path $orig -Raw -Encoding UTF8
                         if ($raw -match '"fa_IR"') {
-                            $arr = @($raw | ConvertFrom-Json | Where-Object { $_.locale -ne "fa_IR" })
+                            $parsed = $raw | ConvertFrom-Json
                             $utf8NoBom = New-Object System.Text.UTF8Encoding $false
-                            [System.IO.File]::WriteAllText($orig, ($arr | ConvertTo-Json -Depth 10), $utf8NoBom)
+                            if ($null -ne $parsed.list) {
+                                $parsed.list = @($parsed.list | Where-Object { $_.lang -ne "fa_IR" })
+                                [System.IO.File]::WriteAllText($orig, ($parsed | ConvertTo-Json -Depth 10), $utf8NoBom)
+                            } else {
+                                $arr = @($parsed | Where-Object { $_.locale -ne "fa_IR" })
+                                [System.IO.File]::WriteAllText($orig, ($arr | ConvertTo-Json -Depth 10), $utf8NoBom)
+                            }
                             Write-Host "  [-] Removed fa_IR entry from $orig" -ForegroundColor Yellow
                         }
                     } catch {}
@@ -302,13 +391,14 @@ try {
         exit 0
     }
 
-    $paths        = Resolve-PayloadPaths
-    $DictSrc      = $paths.DictSrc
-    $MuiSrcV11    = $paths.MuiSrcV11
-    $MuiSrcV12    = $paths.MuiSrcV12
-    $AddonsSrcV12 = $paths.AddonsSrcV12
-    $LangListV11  = $paths.LangListV11
-    $LangListV12  = $paths.LangListV12
+    $paths          = Resolve-PayloadPaths
+    $DictSrc        = $paths.DictSrc
+    $MuiSrcV11      = $paths.MuiSrcV11
+    $MuiSrcV12      = $paths.MuiSrcV12
+    $AddonsSrcV12   = $paths.AddonsSrcV12
+    $LangListV11    = $paths.LangListV11
+    $LangListV12    = $paths.LangListV12
+    $LangSettingV12 = $paths.LangSettingV12
 
     if (-not (Test-Path (Join-Path $DictSrc "main.aff"))) {
         throw "Persian dictionary not found at $DictSrc"
@@ -359,6 +449,9 @@ try {
                 }
                 Add-FaToLangListJson (Join-Path $o6 "mui\lang_list\lang_list.json") $LangListV12
                 Add-FaToLangListJson (Join-Path $o6 "mui\lang_list\lang_list_community.json") $LangListV11
+                if ($useV12) {
+                    Set-FaInLangSettingJson (Join-Path $o6 "mui\lang_list\lang_setting.json") (Join-Path $o6 "mui\lang_list\lang_list.json") $LangSettingV12
+                }
             }
         } catch {
             Write-Warning "Skipped $o6 (may require Administrator privileges): $_"
@@ -386,7 +479,9 @@ try {
     Write-Host "  1. Close WPS Office completely (including system tray icon) and reopen WPS Writer."
     Write-Host "  2. Enable Persian spellcheck: Review -> Spell Check -> Set Language -> فارسی (ایران) / Persian (Iran)."
     if (-not $DictOnly) {
-        Write-Host "  3. Switch UI language: Global Settings -> Switch Language -> فارسی (ایران) -> Restart WPS."
+        Write-Host "  3. Switch UI language:"
+        Write-Host "     - WPS 12: Global Settings (☰) -> Settings -> Work Environment -> Language -> فارسی (ایران)"
+        Write-Host "     - WPS 11: Global Settings -> Switch Language -> فارسی (ایران) -> Restart WPS"
     }
 } finally {
     if ($TmpWork -and (Test-Path $TmpWork)) {

@@ -1,0 +1,158 @@
+{
+    "list": [
+        {
+            "lang": "en_US",
+            "name_current_lang": "English",
+            "plugin_name": "",
+            "type": "",
+            "online": false
+        },
+        {
+            "lang": "fa_IR",
+            "name_current_lang": "فارسی (ایران)",
+            "plugin_name": "",
+            "type": "",
+            "online": false
+        },
+        {
+            "lang": "es_ES",
+            "name_current_lang": "Español (España)",
+            "plugin_name": "klangeses",
+            "type": "",
+            "online": true
+        },
+        {
+            "lang": "es_MX",
+            "name_current_lang": "Español (México)",
+            "plugin_name": "",
+            "type": "",
+            "online": false
+        },
+        {
+            "lang": "ru_RU",
+            "name_current_lang": "русский",
+            "plugin_name": "klangruru",
+            "type": "",
+            "online": true
+        },
+        {
+            "lang": "pt_BR",
+            "name_current_lang": "Português (Brasil)",
+            "plugin_name": "klangptbr",
+            "type": "",
+            "online": true
+        },
+        {
+            "lang": "pt_PT",
+            "name_current_lang": "Português (Portugal)",
+            "plugin_name": "klangptpt",
+            "type": "",
+            "online": true
+        },
+        {
+            "lang": "fr_FR",
+            "name_current_lang": "Français (France)",
+            "plugin_name": "klangfrfr",
+            "type": "",
+            "online": true
+        },
+        {
+            "lang": "fr_CA",
+            "name_current_lang": "Français (Canada)",
+            "plugin_name": "klangfrca",
+            "type": "",
+            "online": true
+        },
+        {
+            "lang": "zh_HK",
+            "name_current_lang": "繁體中文",
+            "plugin_name": "klangzhhk",
+            "type": "",
+            "online": true
+        },
+        {
+            "lang": "zh_CN",
+            "name_current_lang": "简体中文",
+            "plugin_name": "",
+            "type": "",
+            "online": false
+        },
+        {
+            "lang": "ja_JP",
+            "name_current_lang": "日本語",
+            "plugin_name": "",
+            "type": "",
+            "online": false
+        },
+        {
+            "lang": "id_ID",
+            "name_current_lang": "Bahasa Indonesia",
+            "plugin_name": "klangidid",
+            "type": "",
+            "online": true
+        },
+        {
+            "lang": "vi_VN",
+            "name_current_lang": "Tiếng Việt",
+            "plugin_name": "klangvivn",
+            "type": "",
+            "online": true
+        },
+        {
+            "lang": "pl_PL",
+            "name_current_lang": "Polski (Polska)",
+            "plugin_name": "klangplpl",
+            "type": "",
+            "online": true
+        },
+        {
+            "lang": "th_TH",
+            "name_current_lang": "ภาษาไทย",
+            "plugin_name": "klangthth",
+            "type": "",
+            "online": true
+        },
+        {
+            "lang": "ms_MY",
+            "name_current_lang": "Bahasa Melayu",
+            "plugin_name": "klangmsmy",
+            "type": "",
+            "online": true
+        },
+        {
+            "lang": "de_DE",
+            "name_current_lang": "Deutsch",
+            "plugin_name": "klangdede",
+            "type": "",
+            "online": true
+        },
+        {
+            "lang": "it_IT",
+            "name_current_lang": "Italiano (Italia)",
+            "plugin_name": "klangitit",
+            "type": "",
+            "online": true
+        },
+        {
+            "lang": "tr_TR",
+            "name_current_lang": "Türkçe",
+            "plugin_name": "klangtrtr",
+            "type": "",
+            "online": true
+        },
+        {
+            "lang": "ko_KR",
+            "name_current_lang": "한국어",
+            "plugin_name": "klangkokr",
+            "type": "",
+            "online": true
+        },
+        {
+            "lang": "ar_SA",
+            "name_current_lang": "العربية",
+            "plugin_name": "klangarsa",
+            "type": "",
+            "online": true
+        }
+    ]
+}
