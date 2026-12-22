@@ -10,6 +10,7 @@
  */
 #define _GNU_SOURCE
 #include <dlfcn.h>
+#include <link.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
@@ -36,6 +37,27 @@ static bool contains_fa(const qstring *s)
     return false;
 }
 
+static int find_krt(struct dl_phdr_info *info, size_t size, void *out)
+{
+    (void)size;
+    const char *base = info->dlpi_name ? strrchr(info->dlpi_name, '/') : NULL;
+    if (!base || strcmp(base, "/libkrt.so"))
+        return 0;
+    *(const char **)out = info->dlpi_name;
+    return 1;
+}
+
+/* WPS helper processes (kcef, wpscloudsvr) dlopen() libkrt.so into a private
+ * scope, where RTLD_NEXT and RTLD_DEFAULT cannot see it. Look symbols up through
+ * a handle to the copy already loaded; that also searches its Qt dependency. */
+static void *krt_sym(const char *name)
+{
+    const char *path = NULL;
+    dl_iterate_phdr(find_krt, &path);
+    void *h = path ? dlopen(path, RTLD_LAZY | RTLD_NOLOAD) : NULL;
+    return h ? dlsym(h, name) : NULL;
+}
+
 /* krt::kcmc::value(char const*, char const*, bool*) */
 __attribute__((visibility("default")))
 void *_ZN3krt4kcmc5valueEPKcS2_Pb(qstring *ret, const char *group,
@@ -43,7 +65,15 @@ void *_ZN3krt4kcmc5valueEPKcS2_Pb(qstring *ret, const char *group,
 {
     static value_fn real;
     if (!real)
-        real = (value_fn)dlsym(RTLD_NEXT, "_ZN3krt4kcmc5valueEPKcS2_Pb");
+        real = (value_fn)krt_sym("_ZN3krt4kcmc5valueEPKcS2_Pb");
+    if (!real) {
+        /* Never crash WPS: answer "not set" with a static empty QString. */
+        static struct { struct qarray a; unsigned short nul; } empty =
+            { { -1, 0, 0, sizeof(struct qarray) }, 0 };
+        ret->d = &empty;
+        if (ok) *ok = false;
+        return ret;
+    }
     real(ret, group, key, ok);
 
     if (!group || !key || strcmp(group, "LangList") || strcmp(key, "value"))
@@ -52,9 +82,9 @@ void *_ZN3krt4kcmc5valueEPKcS2_Pb(qstring *ret, const char *group,
     if (!ret->d || ((struct qarray *)ret->d)->size == 0 || contains_fa(ret))
         return ret;
 
-    append_fn append = (append_fn)dlsym(RTLD_DEFAULT, "_ZN6kso_qt7QString6appendERKS0_");
+    append_fn append = (append_fn)krt_sym("_ZN6kso_qt7QString6appendERKS0_");
     from_ascii_fn from_ascii =
-        (from_ascii_fn)dlsym(RTLD_DEFAULT, "_ZN6kso_qt7QString16fromAscii_helperEPKci");
+        (from_ascii_fn)krt_sym("_ZN6kso_qt7QString16fromAscii_helperEPKci");
     if (append && from_ascii) {
         /* Kept for the life of the process, so it never needs freeing. */
         static qstring extra;
