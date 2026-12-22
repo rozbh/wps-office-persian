@@ -90,7 +90,7 @@ curl -fsSL https://raw.githubusercontent.com/rozbh/wps-office-persian/main/insta
   sudo cp Fix-language-selector/lang_list_wps12.json /opt/kingsoft/wps-office/office6/mui/lang_list/lang_list.json
   sudo cp Fix-language-selector/lang_setting_wps12.json /opt/kingsoft/wps-office/office6/mui/lang_list/lang_setting.json
   ```
-  WPS 12.1.2 hides languages missing from its built-in allowlist, so on DEB/RPM Persian does not appear in **Switch Language**. Use `--set-ui-persian`, or copy [`Fix-language-selector/Office.conf.fa_IR`](Fix-language-selector/Office.conf.fa_IR) to `~/.config/Kingsoft/Office.conf`:
+  Copying these files is not enough for Persian to appear in **Switch Language**, because WPS 12.1.2 hides languages missing from its built-in allowlist. The installer handles that. To switch manually, copy [`Fix-language-selector/Office.conf.fa_IR`](Fix-language-selector/Office.conf.fa_IR) to `~/.config/Kingsoft/Office.conf`:
   ```ini
   [General]
   languages=fa_IR
@@ -171,16 +171,54 @@ cp -R Build/MUI/mui-wps12/fa_IR "$BASE/mui/fa_IR"
 
 ---
 
+## Switch WPS to Persian: Step-by-Step
+
+There are two ways to switch the WPS interface to Persian. Close WPS completely before you start.
+
+**Way 1: let the installer switch it.** This does not depend on the language list inside WPS.
+
+- **Linux** (add `--user-only` after `-s --` for Flatpak or Snap):
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/rozbh/wps-office-persian/main/installers/install_linux.sh | bash -s -- --set-ui-persian
+  ```
+- **Windows** (PowerShell):
+  ```powershell
+  $env:WPS_SET_UI_PERSIAN="1"; irm https://raw.githubusercontent.com/rozbh/wps-office-persian/main/installers/install_windows.ps1 | iex
+  ```
+
+**Way 2: choose it inside WPS.** Install the pack, open WPS, then:
+
+1. Click the settings icon at the top right (a globe icon in WPS 11).
+2. Click **Switch Language**. Some versions have it under **Settings → Language** instead.
+3. Select **`فارسی (ایران)`**, click **Switch**, then **Restart**.
+
+**Does `فارسی (ایران)` appear in the list?**
+
+| System | In the list? | What to do |
+| :--- | :--- | :--- |
+| **Linux Flatpak** | Yes, tested on WPS 12.1.2 | Way 1 or Way 2. The entry in the list needs one install without `--user-only` (asks for `sudo`) |
+| **Linux DEB / RPM / Arch** | Expected. Tested only in a simulated install of WPS 12.1.2 | Way 1 or Way 2 (asks for `sudo`) |
+| **Linux Snap** | No, the Snap package cannot be modified | Way 1 |
+| **Windows** | Not confirmed yet | Try Way 2. If Persian is missing, use Way 1 |
+| **macOS** | Not confirmed yet | Try Way 2. The installer has no automatic switch on macOS |
+
+**Persian is not in the list?**
+
+1. Close every WPS window (and the tray icon on Windows), then open WPS again.
+2. Run the installer again. A WPS update replaces the files it added.
+3. Still missing? Use Way 1 on Linux or Windows.
+
+**Help us complete this table:** if you use Windows, macOS, DEB, RPM or Arch, please [open an issue](https://github.com/rozbh/wps-office-persian/issues) with your system, your WPS version (settings icon → **About WPS Office**) and whether `فارسی (ایران)` appeared.
+
+---
+
 ## How to Enable Persian Spell Check, UI & RTL Inside WPS Office
 
 1. **Fully restart WPS Office** (exit tray icon on Windows / `Cmd + Q` on macOS / close all windows on Linux) and create a **New Blank Document** (`سند خالی جدید`).
 2. **Enable Persian Spell Check:** Go to **Review** (`بازبینی`) → **Spell Check ⌵** (`بررسی املا ⌵`) → **Set Spell Check Language** (`تنظیم زبان`) → select **`فارسی (ایران)` / `Persian (Iran)`** → click **Set As Default** (`تنظیم به‌عنوان پیش‌فرض`) → **OK**.
 3. **Check the status bar:** In the bottom-left corner of WPS Writer, ensure **Spell Check** is **Enabled**. Test with `سلام` / `کتاب‌ها` (valid) and `سلاام` / `کتتاب` (red underline + Persian suggestions).
 4. **Switch UI Language (Optional):**
-   - **In-App Language Switcher (Windows, Linux DEB/RPM/Arch/Flatpak & macOS):**
-     - **WPS Office 12 (Linux Flatpak):** Click the **Global Settings** icon (top right) → **Switch Language** → select **`فارسی (ایران)`** → **Switch** → **Restart**. On DEB/RPM/Snap, install with `--set-ui-persian` instead.
-     - **WPS Office 11:** Click the top-right **Switch Language** globe icon → select **`فارسی (ایران)`** → restart WPS Office.
-   - **Automatic CLI Switch:** Pass `--set-ui-persian` on Linux or `$env:WPS_SET_UI_PERSIAN="1"` on Windows to set `languages=fa_IR` / LCID `1065` immediately during install.
+   - Follow [Switch WPS to Persian: Step-by-Step](#switch-wps-to-persian-step-by-step).
    - **Keep English UI + Persian Spell Check:** Install with `--dict-only` / `-DictOnly` and complete Step 2 above.
 5. **RTL & Persian Half-Space (`نیم‌فاصله / ZWNJ`):**
    - Use the **Right-to-Left** button on the **Home** tab (`Ctrl + Right Shift`). With `fa_IR` MUI installed, new documents default to **A4 RTL (`fa-IR`)** automatically.
@@ -252,7 +290,7 @@ curl -fsSL https://raw.githubusercontent.com/rozbh/wps-office-persian/main/insta
 - **Persian letters have misplaced dots or look squished on Linux (`سلام خوبی`):** Linux systems often fall back from `Arial`/`Calibri` to `Noto Sans Arabic` / `Noto Naskh Arabic` variable fonts (`[wght]`), which use OpenType GPOS-decomposed dot marks that WPS Writer misaligns. Running `install_linux.sh` automatically installs `99-wps-persian-fonts.conf` to prefer precomposed Persian fonts (**Vazirmatn**, **Droid Arabic Kufi**, **DejaVu Sans**) and updates `Normal.dotm`. Install `vazirmatn` (`sudo dnf install vazirmatn-vf-fonts` / `sudo apt install fonts-vazirmatn`) for the sharpest rendering.
 - **Persian appears in "Set Language", but misspelled words aren't underlined:** Confirm **Spell Check** is **Enabled** in the bottom-left status bar, and test in a **new blank document** (text pasted from English documents carries `en-US` language tags — press `Ctrl + A` and re-apply `Persian (Iran)`).
 - **Why are a few `WPS AI` ribbon tab buttons still in English/Chinese?** Unlike standard WPS tabs and the floating AI selection toolbar (which use `.qm` files and are translated), WPS 12's `WPS AI` ribbon tab fetches encrypted protobuf labels from Kingsoft's cloud server (`KFpccomb`) and falls back to strings compiled inside `libkwpscopilot.so` / `libkpdfcopilot.so`.
-- **Language switcher on Flathub Flatpak:** WPS 12.1.2 reads `lang_list.json` but then drops every locale missing from its built-in `LangList` allowlist, which does not include `fa_IR`. The installer therefore adds a small library ([source](src/langlist-shim/wps_langlist_fa.c)), loaded only for `com.wps.Office` through a per-user `flatpak override`, that appends `fa_IR` to that one setting. `--uninstall` removes it. The Persian entry in `lang_list.json` for a system-wide Flatpak still needs `sudo`; with `--user-only`, use `--set-ui-persian`. Run the installer again after a WPS update, which replaces the files inside the app.
+- **How does Persian get into the WPS 12 language list on Linux?** WPS 12.1.2 reads `lang_list.json` but then drops every language missing from its built-in `LangList` allowlist, which does not include `fa_IR`. The installer adds a small library ([source](src/langlist-shim/wps_langlist_fa.c)) that adds `fa_IR` to that one setting. It is loaded only for WPS: through a per-user `flatpak override` on Flatpak, or through one line in the WPS launchers (`/usr/bin/wps`, `et`, `wpp`, `wpspdf`) on DEB/RPM/Arch. `--uninstall` removes it.
 - **How do I update to the latest release (or after a WPS / Flatpak app update)?** Re-run the exact same 1-line `curl` / `irm` command and restart WPS Office — when WPS Office or `flatpak update` installs a new upstream build, its `office6` directory is refreshed, so re-running the 1-line installer re-registers `فارسی (ایران)` cleanly while preserving your original backup.
 - **What does `--uninstall` revert & are there any side effects?**
   - **Modified during install:** Adds `fa_IR` dictionary/MUI/addon `.qm` directories, atomically configures `fa_IR` in `lang_list.json` and `lang_setting.json` (saving `.backup.fa_IR` or `.created_by_fa_IR` markers), adds `99-wps-persian-fonts.conf` on Linux (rejecting GPOS-broken Noto Arabic variable fonts inside WPS Flatpak/Snap only; host fontconfig only adds fallback aliases), and sets `fa_IR` / LCID `1065` in `Office.conf` or `HKCU\Software\Kingsoft\Office\6.0\Common` (`Language`, `DefaultLanguage`, `Local\UILanguage`) when Persian UI is enabled.

@@ -480,8 +480,8 @@ try {
     Write-Host "  2. Enable Persian spellcheck: Review -> Spell Check -> Set Language -> فارسی (ایران) / Persian (Iran)."
     if (-not $DictOnly) {
         Write-Host "  3. Switch UI language:"
-        Write-Host "     - WPS 12: Global Settings (☰) -> Settings -> Work Environment -> Language -> فارسی (ایران)"
-        Write-Host "     - WPS 11: Global Settings -> Switch Language -> فارسی (ایران) -> Restart WPS"
+        Write-Host "     - In WPS, open the settings menu (top right) -> Switch Language, or Settings -> Language, whichever your version has -> فارسی (ایران), then restart WPS."
+        Write-Host '     - If Persian is not listed, run this installer again with -SetUiPersian (or set $env:WPS_SET_UI_PERSIAN = "1" when using irm | iex).'
     }
 } finally {
     if ($TmpWork -and (Test-Path $TmpWork)) {

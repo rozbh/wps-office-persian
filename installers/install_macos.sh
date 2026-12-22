@@ -443,5 +443,6 @@ echo "Next steps:"
 echo "  1. Quit WPS Office completely (Cmd + Q) and reopen it."
 echo "  2. Enable Persian spellcheck: Review -> Spell Check -> Set Language -> فارسی (ایران) / Persian (Iran)."
 if [[ "${MODE}" == "full" ]]; then
-    echo "  3. Switch UI language in WPS Preferences / Language Switcher -> فارسی (ایران) and restart."
+    echo "  3. Switch UI language: Switch Language, or Preferences -> Language, whichever your version has -> فارسی (ایران), then restart."
+    echo "     If Persian is not listed, your WPS version does not allow it; the spellcheck dictionary is separate from this list."
 fi

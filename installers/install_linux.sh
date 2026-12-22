@@ -595,12 +595,12 @@ has_flatpak_wps() {
 
 reset_office_conf_english() {
     local conf_file="$1"
+    # Reset only the language keys below: the backup predates any settings changed in WPS since.
     if [[ -f "${conf_file}.backup.fa_IR" ]]; then
-        if ! grep -q "languages=fa_IR" "${conf_file}.backup.fa_IR" 2>/dev/null; then
-            mv "${conf_file}.backup.fa_IR" "${conf_file}"
-            echo "  [-] Restored ${conf_file}"
-        else
+        if [[ -f "${conf_file}" ]]; then
             rm -f "${conf_file}.backup.fa_IR"
+        else
+            mv "${conf_file}.backup.fa_IR" "${conf_file}"
         fi
     fi
     if [[ -f "${conf_file}" ]]; then
@@ -739,6 +739,76 @@ remove_flatpak_lang_shim() {
     fi
 }
 
+# DEB/RPM/Arch start WPS through shell scripts in /usr/bin, so load the same library from there.
+LAUNCHER_TAG="# wps-persian-fa_IR"
+
+wps_launchers() {
+    local name path
+    for name in wps et wpp wpspdf; do
+        path="$(readlink -f "/usr/bin/${name}" 2>/dev/null || true)"
+        # Only WPS's own launcher scripts: never a binary or an unrelated command.
+        if [[ -f "${path}" && "$(head -c 2 "${path}" | tr -d '\0')" == '#!' ]] && grep -q 'office6' "${path}"; then
+            echo "${path}"
+        fi
+    done | sort -u
+}
+
+strip_launcher() {
+    # cp onto the existing file keeps its owner, mode and SELinux label.
+    local launcher="$1" tmp_l
+    tmp_l="$(mktemp)"
+    grep -vF "${LAUNCHER_TAG}" "${launcher}" > "${tmp_l}" || true
+    run_root cp "${tmp_l}" "${launcher}"
+    rm -f "${tmp_l}"
+}
+
+install_system_lang_shim() {
+    local office6_dir="$1" shim="$1/wps_langlist_fa.so" launcher tmp_l found=0
+    # Builds without the LangList allowlist (such as WPS 11) show Persian from lang_list.json alone.
+    grep -qa 'LangList' "${office6_dir}/addons/klangmanager/libklangmanager.so" 2>/dev/null || return 0
+    if [[ ! -f "${LANG_SHIM:-}" || "$(uname -m)" != "x86_64" ]]; then
+        echo "  [!] Language-list library unavailable; use --set-ui-persian to switch the UI."
+        return 0
+    fi
+    run_root cp "${LANG_SHIM}" "${shim}.tmp"
+    run_root chmod 0644 "${shim}.tmp"
+    run_root mv -f "${shim}.tmp" "${shim}"
+    while IFS= read -r launcher; do
+        [[ -n "${launcher}" ]] || continue
+        tmp_l="$(mktemp)"
+        {
+            head -n 1 "${launcher}"
+            echo "[ -f \"${shim}\" ] && export LD_PRELOAD=\"${shim}\${LD_PRELOAD:+:\$LD_PRELOAD}\" ${LAUNCHER_TAG}"
+            tail -n +2 "${launcher}" | grep -vF "${LAUNCHER_TAG}" || true
+        } > "${tmp_l}"
+        if bash -n "${tmp_l}"; then
+            run_root cp "${tmp_l}" "${launcher}"
+            found=1
+            echo "  [+] Enabled فارسی (ایران) in Switch Language -> ${launcher}"
+        fi
+        rm -f "${tmp_l}"
+    done < <(wps_launchers)
+    if [[ "${found}" -eq 0 ]]; then
+        echo "  [!] No WPS launcher script found in /usr/bin; use --set-ui-persian to switch the UI."
+    fi
+}
+
+remove_system_lang_shim() {
+    local launcher office6_dir
+    while IFS= read -r launcher; do
+        if [[ -n "${launcher}" ]] && grep -qF "${LAUNCHER_TAG}" "${launcher}"; then
+            strip_launcher "${launcher}"
+            echo "  [-] Restored ${launcher}"
+        fi
+    done < <(wps_launchers)
+    for office6_dir in "/opt/kingsoft/wps-office/office6" "/usr/lib/office6"; do
+        if [[ -f "${office6_dir}/wps_langlist_fa.so" ]]; then
+            run_root rm -f "${office6_dir}/wps_langlist_fa.so"
+            echo "  [-] Removed ${office6_dir}/wps_langlist_fa.so"
+        fi
+    done
+}
+
 do_uninstall() {
     echo "Uninstalling WPS Office Persian (fa_IR) files and resetting to English..."
     local user_paths=(
@@ -778,6 +848,7 @@ do_uninstall() {
     fi
 
     if [[ "${USER_ONLY}" -eq 0 ]]; then
+        remove_system_lang_shim
         for sys_office6 in \
             "/opt/kingsoft/wps-office/office6" \
             "/usr/lib/office6" \
@@ -952,6 +1023,9 @@ if [[ "${USER_ONLY}" -eq 0 ]]; then
                 install_mui_to_dir "${SYS_MUI_SRC}" "${sys_office6}/mui" 1
                 install_office6_addons "${sys_office6}" 1
                 patch_lang_lists_dir "${sys_office6}" 1
+                if [[ "${sys_office6}" != /var/lib/flatpak/* ]]; then
+                    install_system_lang_shim "${sys_office6}"
+                fi
             fi
         fi
     done
@@ -979,6 +1053,6 @@ echo "  1. Close all WPS Office windows completely and reopen WPS Writer."
 echo "  2. To enable Persian spellcheck: Review -> Spell Check -> Set Language -> فارسی (ایران) / Persian (Iran)."
 if [[ "${MODE}" == "full" && "${SET_UI_PERSIAN}" -eq 0 ]]; then
     echo "  3. To switch UI to Persian:"
-    echo "     - WPS 12: Global Settings (top right) -> Switch Language -> فارسی (ایران) (Flatpak; on DEB/RPM/Snap use --set-ui-persian)"
-    echo "     - WPS 11: Top-right Switch Language (globe icon) -> فارسی (ایران)"
+    echo "     - In WPS, open the settings or globe icon (top right) -> Switch Language -> فارسی (ایران), then restart WPS."
+    echo "     - If Persian is not listed (Snap, --user-only, some versions), run this installer again with --set-ui-persian."
 fi
